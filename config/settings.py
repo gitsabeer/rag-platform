@@ -49,8 +49,9 @@ class GlobalConfig(BaseSettings):
     openai_embedding_model: str = "text-embedding-3-small"
     
     gemini_api_key: str = ""
-    gemini_chat_model: str = "gemini-2.0-flash"
-    gemini_vision_model: str = "gemini-2.0-flash"
+    gemini_chat_model: str = "gemini-2.5-flash"
+    gemini_vision_model: str = "gemini-2.5-flash"
+    gemini_embedding_model: str = "gemini-embedding-001"
     
     local_chat_model: str = "llama3.1:latest"
     local_vision_model: str = "llama3.2-vision"

@@ -248,6 +248,7 @@ class PostgresMetricsStore(MetricsStore):
                 conninfo=database_url,
                 min_size=min_size,
                 max_size=max_size,
+                open=True,
                 kwargs={"row_factory": dict_row},
             )
 
@@ -420,8 +421,11 @@ def build_metrics_store(
 ) -> MetricsStore:
     selected = (backend or global_config.metrics_store_backend or "sqlite").lower().strip()
     if selected == "postgres":
+        resolved_url = (
+            database_url if database_url is not None else global_config.database_url
+        )
         return PostgresMetricsStore(
-            database_url=database_url or global_config.database_url,
+            database_url=resolved_url,
             min_size=global_config.postgres_pool_min_size,
             max_size=global_config.postgres_pool_max_size,
         )

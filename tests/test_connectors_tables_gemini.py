@@ -8,6 +8,7 @@ Tests for:
 import io
 from unittest.mock import MagicMock
 
+from config.settings import global_config
 from ingestion.chunking.semantic_chunker import semantic_chunk
 from ingestion.chunking.table_handler import (
     extract_markdown_tables,
@@ -50,18 +51,20 @@ def test_gemini_client_google_genai_chat_embed_vision_rerank():
     )
     assert chat_res.content == "Gemini 2 response"
     call_kwargs = fake_sdk.models.generate_content.call_args.kwargs
-    assert call_kwargs["model"] == "gemini-2.0-flash"
+    assert call_kwargs["model"] == global_config.gemini_chat_model
     assert call_kwargs["config"].system_instruction == "Be concise."
 
     # Batch embeddings in a single call
     emb_res = client.embed(EmbeddingRequest(texts=["a", "b"]))
     assert emb_res.embeddings == [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
+    assert fake_sdk.models.embed_content.call_args.kwargs["model"] == global_config.gemini_embedding_model
 
     # Vision analysis via Part.from_bytes
     vis_res = client.analyze_image(
         VisionRequest(image_bytes=b"\x89PNG\r\n\x1a\nfake", mime_type="image/png", prompt="Describe")
     )
     assert vis_res.content == "Gemini 2 response"
+    assert fake_sdk.models.generate_content.call_args.kwargs["model"] == global_config.gemini_vision_model
     vis_contents = fake_sdk.models.generate_content.call_args.kwargs["contents"]
     assert vis_contents[0] == "Describe"
     assert vis_contents[1].inline_data.mime_type == "image/png"

@@ -5,6 +5,9 @@ from observability.tracing import trace_stage
 from rag_graph.state import RAGState
 from retrieval.hybrid_retriever import HybridRetriever
 from retrieval.models import RetrieveRequest
+from shared.logger_util import get_logger
+
+logger = get_logger(__name__)
 
 
 def retrieve_context_node(state: RAGState, retriever: HybridRetriever) -> Dict[str, Any]:
@@ -39,5 +42,10 @@ def retrieve_context_node(state: RAGState, retriever: HybridRetriever) -> Dict[s
                 "stage_latencies": stage_latencies,
             },
         }
-    except Exception:
-        return {"retrieved_chunks": [], "retrieval_confidence": 0.0}
+    except Exception as exc:
+        logger.error(f"retrieve_context_node failed for query='{query}': {exc}", exc_info=True)
+        return {
+            "retrieved_chunks": [],
+            "retrieval_confidence": 0.0,
+            "debug": {**existing_debug, "retrieval_error": str(exc)},
+        }

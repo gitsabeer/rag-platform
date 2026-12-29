@@ -37,7 +37,7 @@ llm_gateway/
 | :--- | :--- | :--- | :--- | :--- |
 | `OpenAIClient` | `openai_client.py` | Chat, Embed, Vision, LLM Rerank | `gpt-4o`, `text-embedding-3-small` | Exponential backoff (`max_retries=3`, `timeout=30s`) |
 | `AzureOpenAIClient` | `azure_client.py` | Chat, Embed | Deployment names passed at init | `tenacity` random exponential retry (up to 3 attempts) |
-| `GeminiClient` | `gemini_client.py` | Chat, Batch Embed, Vision, LLM Rerank | `gemini-2.0-flash`, `text-embedding-004` | Exponential backoff (`max_retries=3`, `timeout=30s`) |
+| `GeminiClient` | `gemini_client.py` | Chat, Batch Embed, Vision, LLM Rerank | `gemini-2.5-flash`, `text-embedding-004` | Exponential backoff (`max_retries=3`, `timeout=30s`) |
 | `LocalOllamaClient` (`LocalClient`) | `local_client.py` | Chat, Embed, Vision, Rerank | `llama3.1:latest`, `nomic-embed-text`, `llama3.2-vision` (`http://localhost:11434`) | Configurable HTTP timeout (`30s`) |
 | `LocalEmbeddingClient` | `local_embedding_client.py` | Embed | `BAAI/bge-small-en-v1.5` (`sentence-transformers` or `fastembed`) | In-process local execution |
 

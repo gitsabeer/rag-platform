@@ -3,7 +3,7 @@ HTTP API request/response DTOs and authentication context schemas.
 """
 
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class AuthContext(BaseModel):
@@ -15,12 +15,22 @@ class AuthContext(BaseModel):
 
 
 class APIChatRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "query": "What is the Enterprise monthly price and uptime SLA?",
+                "tenant_id": "default",
+                "debug": True,
+            }
+        }
+    )
+
     query: str
     tenant_id: Optional[str] = None
     user_id: Optional[str] = None
     user_groups: List[str] = Field(default_factory=list)
     filters: Optional[Dict[str, Any]] = None
-    top_k: Optional[int] = None
+    top_k: Optional[int] = Field(default=None, ge=1, le=50)
     debug: bool = False
 
 

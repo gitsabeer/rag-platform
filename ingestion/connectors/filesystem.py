@@ -36,15 +36,18 @@ def load_from_directory(
             continue
 
         content = path.read_bytes()
+        rel = path.relative_to(root_path)
+        subject = rel.parts[0] if len(rel.parts) > 1 else "general"
         mime_type, _ = mimetypes.guess_type(str(path))
         yield RawDocument(
-            doc_id=str(path.relative_to(root_path)),
+            doc_id=rel.as_posix(),
             source=source,
             uri=str(path),
             content=content,
             metadata={
                 "ext": ext,
                 "filename": path.name,
+                "subject": subject,
                 "mime_type": mime_type or "application/octet-stream",
             },
             version="v1",
@@ -75,6 +78,9 @@ class FilesystemConnector:
         uri = str(filepath.absolute())
         content_type, _ = mimetypes.guess_type(uri)
 
+        rel = filepath.relative_to(self.root)
+        subject = rel.parts[0] if len(rel.parts) > 1 else "general"
+
         return RawDocument(
             doc_id=content_hash,
             source="filesystem",
@@ -84,6 +90,7 @@ class FilesystemConnector:
                 "filename": filepath.name,
                 "ext": filepath.suffix.lower(),
                 "extension": filepath.suffix,
+                "subject": subject,
                 "mime_type": content_type or "application/octet-stream",
                 "path": str(filepath.parent),
             },

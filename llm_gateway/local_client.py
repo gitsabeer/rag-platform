@@ -1,6 +1,8 @@
 import base64
 import requests
-from typing import List
+from typing import List, Optional
+
+from config.settings import global_config
 
 from retrieval.models import (
     RetrievedChunk,
@@ -23,19 +25,19 @@ class LocalOllamaClient:
     """
 
     def __init__(
-        self, 
-        model: str = "llama3.1:latest",
+        self,
+        model: Optional[str] = None,
         ollama_host: str = "http://localhost:11434",
-        chat_model_default: str = "llama3.1:latest",
-        embedding_model_default: str = "nomic-embed-text",
-        vision_model_default: str = "llama3.2-vision",
+        chat_model_default: Optional[str] = None,
+        embedding_model_default: Optional[str] = None,
+        vision_model_default: Optional[str] = None,
         timeout: float = 30.0,
     ):
-        self.model = model
         self.ollama_host = ollama_host
-        self.chat_model_default = chat_model_default
-        self.embedding_model_default = embedding_model_default
-        self.vision_model_default = vision_model_default
+        self.chat_model_default = chat_model_default or global_config.local_chat_model
+        self.model = model or self.chat_model_default
+        self.embedding_model_default = embedding_model_default or global_config.local_embedding_model
+        self.vision_model_default = vision_model_default or global_config.local_vision_model
         self.timeout = timeout
 
     def chat(self, req: ChatRequest) -> ChatResponse:

@@ -26,7 +26,7 @@ def self_check_node(
         system_prompt = prompt_registry.self_check_system(tenant_id=state.get("tenant_id"))
 
         context_blocks = "\n\n".join(
-            f"[{i}] {c.get('text', '')}" for i, c in enumerate(retrieved_chunks)
+            f"[{i}] {c.get('text', '')}" for i, c in enumerate(retrieved_chunks, start=1)
         )
 
         prompt = template.format(

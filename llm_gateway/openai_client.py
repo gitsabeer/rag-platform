@@ -9,25 +9,28 @@ import base64
 import time
 import json
 import re
-from typing import Any
+from typing import Any, Optional
 import openai
+
+from config.settings import global_config
 
 
 class OpenAIClient:
     def __init__(
         self,
-        api_key: str,
-        chat_model_default: str,
-        embedding_model_default: str,
-        vision_model_default: str = "gpt-4o",
+        api_key: Optional[str] = None,
+        chat_model_default: Optional[str] = None,
+        embedding_model_default: Optional[str] = None,
+        vision_model_default: Optional[str] = None,
         max_retries: int = 3,
         timeout: float = 30.0,
     ):
-        openai.api_key = api_key
-        self._client = openai.OpenAI(api_key=api_key, timeout=timeout)
-        self.chat_model_default = chat_model_default
-        self.embedding_model_default = embedding_model_default
-        self.vision_model_default = vision_model_default
+        resolved_key = api_key if api_key is not None else global_config.openai_api_key
+        openai.api_key = resolved_key
+        self._client = openai.OpenAI(api_key=resolved_key, timeout=timeout)
+        self.chat_model_default = chat_model_default or global_config.openai_chat_model
+        self.embedding_model_default = embedding_model_default or global_config.openai_embedding_model
+        self.vision_model_default = vision_model_default or global_config.openai_vision_model
         self.max_retries = max_retries
         self.timeout = timeout
 

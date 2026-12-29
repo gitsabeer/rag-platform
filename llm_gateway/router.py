@@ -206,21 +206,16 @@ class LLMProviderFactory:
         import os
         
         if provider_name == "openai":
-            # Note: Set OPENAI_API_KEY in your environment variables
-            api_key = os.environ.get("OPENAI_API_KEY", "dummy_key")
             cls._clients["openai"] = OpenAIClient(
-                api_key=api_key, 
-                chat_model_default="gpt-4o", 
-                embedding_model_default="text-embedding-3-small"
+                api_key=global_config.openai_api_key or os.environ.get("OPENAI_API_KEY", "dummy_key"),
             )
             
         elif provider_name == "gemini":
-            # Note: Set GEMINI_API_KEY in your environment variables
-            api_key = os.environ.get("GEMINI_API_KEY", "dummy_key")
-            cls._clients["gemini"] = GeminiClient(api_key=api_key)
+            cls._clients["gemini"] = GeminiClient(
+                api_key=global_config.gemini_api_key or os.environ.get("GEMINI_API_KEY", "dummy_key"),
+            )
             
         elif provider_name == "local":
-            # Initializes local client (Ollama/etc)
             cls._clients["local"] = LocalClient()
             
         else:

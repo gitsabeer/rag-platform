@@ -9,6 +9,7 @@ from typing import Any, List, Optional
 from google import genai
 from google.genai import types
 
+from config.settings import global_config
 from retrieval.models import (
     ChatMessage,
     ChatRequest,
@@ -25,21 +26,21 @@ from retrieval.models import (
 class GeminiClient:
     def __init__(
         self,
-        api_key: str,
-        chat_model_default: str = "gemini-2.0-flash",
-        embedding_model_default: str = "text-embedding-004",
-        vision_model_default: str = "gemini-2.0-flash",
+        api_key: Optional[str] = None,
+        chat_model_default: Optional[str] = None,
+        embedding_model_default: Optional[str] = None,
+        vision_model_default: Optional[str] = None,
         max_retries: int = 3,
         timeout: float = 30.0,
         client: Optional[Any] = None,
     ):
-        self.api_key = api_key
-        self.chat_model_default = chat_model_default
-        self.embedding_model_default = embedding_model_default
-        self.vision_model_default = vision_model_default
+        self.api_key = api_key if api_key is not None else global_config.gemini_api_key
+        self.chat_model_default = chat_model_default or global_config.gemini_chat_model
+        self.embedding_model_default = embedding_model_default or global_config.gemini_embedding_model
+        self.vision_model_default = vision_model_default or global_config.gemini_vision_model
         self.max_retries = max_retries
         self.timeout = timeout
-        self._client = client if client is not None else genai.Client(api_key=api_key)
+        self._client = client if client is not None else genai.Client(api_key=self.api_key)
 
     def chat(self, req: ChatRequest) -> ChatResponse:
         model_name = req.model or self.chat_model_default
