@@ -35,6 +35,11 @@ class GlobalConfig(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     embedding_cache_ttl_seconds: int = 3600
     embedding_cache_max_entries: int = 2048
+
+    # Multi-Turn Conversation Memory (reuses self-hosted Redis/Valkey with in-memory fallback)
+    conversation_memory_backend: str = "redis"  # options: "redis", "memory", "none"
+    conversation_ttl_seconds: int = 3600
+    conversation_max_turns: int = 10
     
     # LLM Configuration
     default_chat_provider: str = "gemini"

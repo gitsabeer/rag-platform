@@ -28,7 +28,9 @@ app/
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/health` | — | `{"status": "ok"}` | Liveness health check (`app/main.py`). |
 | `GET` | `/ready` | — | `{"status": "ready"}` | Readiness probe verifying `get_rag_graph()` resolves (`503` on failure). |
-| `POST` | `/chat` | `APIChatRequest` | `APIChatResponse` | Validates input via `guardrails`, offloads `graph.invoke(...)` via `run_in_threadpool`, records `total_request`/stage latencies and models used, redacts PII before persisting to `MetricsStore` (`SQLiteMetricsStore` by default). |
+| `POST` | `/chat` | `APIChatRequest` | `APIChatResponse` | Validates input via `guardrails`, loads/persists multi-turn `session_id` history, offloads `graph.invoke(...)` via `run_in_threadpool`, records latencies/models, and persists PII-redacted telemetry. |
+| `POST` | `/chat/stream` | `APIChatRequest` | `text/event-stream` (SSE) | Streams `metadata` → token-by-token `token` chunks via `LLMGateway.stream_chat()` → `done` SSE events with multi-turn `session_id` memory and PII-safe telemetry. |
+| `DELETE` | `/sessions/{session_id}` | — | JSON status object | Clears multi-turn conversation history for the authenticated tenant + `session_id`. |
 | `POST` | `/rag/query` | `APIChatRequest` | Graph state dict | Mounted via `app/api/routes_rag.py` with `AuthContext`, guardrails, and threadpool execution. |
 | `POST` | `/feedback` | `FeedbackRequest` | JSON status object | Mounted via `app/api/routes_feedback.py`; PII-redacts notes and updates `MetricsStore` asynchronously. |
 
@@ -60,4 +62,4 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 ## Remaining TODOs
 
-- Add streaming response endpoint (`POST /chat/stream` via SSE) and multi-turn session history (`session_id`).
+- Add a web chat frontend + document upload endpoint (`POST /ingest/upload`).

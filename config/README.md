@@ -61,6 +61,9 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 | `redis_url` | `REDIS_URL` | `"redis://localhost:6379/0"` | Self-hosted Redis / Valkey connection URL. |
 | `embedding_cache_ttl_seconds` | `EMBEDDING_CACHE_TTL_SECONDS` | `3600` | TTL (seconds) for cached query embeddings. |
 | `embedding_cache_max_entries` | `EMBEDDING_CACHE_MAX_ENTRIES` | `2048` | Max entries for `InMemoryEmbeddingCache` LRU eviction. |
+| `conversation_memory_backend` | `CONVERSATION_MEMORY_BACKEND` | `"redis"` | Multi-turn session history backend: `"redis"` (Valkey/Redis with automatic in-memory fallback), `"memory"`, or `"none"`. |
+| `conversation_ttl_seconds` | `CONVERSATION_TTL_SECONDS` | `3600` | Session history TTL in seconds. |
+| `conversation_max_turns` | `CONVERSATION_MAX_TURNS` | `10` | Maximum user/assistant turn pairs retained per `(tenant_id, session_id)`. |
 
 ### LLM Providers & Orchestration
 

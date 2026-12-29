@@ -1,42 +1,49 @@
-from rag_graph.prompts import PromptRegistry
-from retrieval.models import ChatMessage
-from retrieval.models import ChatRequest
 from typing import Any
 
-from rag_graph.state import RAGState
 from llm_gateway.router import LLMGateway
+from rag_graph.prompts import PromptRegistry
+from rag_graph.state import RAGState
+from retrieval.models import ChatMessage, ChatRequest
+from shared.logger_util import get_logger
+from shared.memory import format_history
 
-def rewrite_query_node(state: RAGState, llm_gateway: LLMGateway, prompt_registry: PromptRegistry) -> dict[str, Any]:
+logger = get_logger(__name__)
+
+
+def rewrite_query_node(
+    state: RAGState,
+    llm_gateway: LLMGateway,
+    prompt_registry: PromptRegistry,
+) -> dict[str, Any]:
     """
     Rewrite the user query to improve retrieval quality.
-
-    input : 
-        query: str
-    output : 
-        rewritten_query: str
+    When multi-turn `chat_history` is present, resolves coreferences/follow-ups
+    into a standalone search query.
     """
     query = state.get("query", "")
-    
-    # Get the prompt template and format it
-    # Note: query_rewrite() in registry likely returns the template content
-    template = prompt_registry.query_rewrite()
+    chat_history = state.get("chat_history") or []
+
+    template = prompt_registry.query_rewrite(tenant_id=state.get("tenant_id"))
     prompt_content = template.replace("{query}", query)
 
+    if chat_history:
+        history_block = format_history(chat_history)
+        prompt_content = (
+            f"Recent Conversation History:\n{history_block}\n\n"
+            "Resolve any pronouns or follow-up references using the conversation history above.\n\n"
+            f"{prompt_content}"
+        )
+
     try:
-        result = llm_gateway.chat(ChatRequest(
-            messages=[
-                ChatMessage(role="user", content=prompt_content)
-            ]
-        ))
-        
-        rewritten_query = result.content.strip()
-        
-        # If the LLM failed to produce a query or returned empty, fallback to original
+        result = llm_gateway.chat(
+            ChatRequest(messages=[ChatMessage(role="user", content=prompt_content)]),
+            use_case="rewrite",
+        )
+        rewritten_query = (result.content or "").strip()
         if not rewritten_query:
             rewritten_query = query
-            
     except Exception as e:
-        print(f"Error in rewrite_query_node: {e}")
+        logger.warning(f"Error in rewrite_query_node: {e}")
         rewritten_query = query
 
     return {"rewritten_query": rewritten_query}

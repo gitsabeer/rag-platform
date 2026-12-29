@@ -15,6 +15,7 @@ Automated unit and API integration tests powered by `pytest`.
 | `test_embedding_cache.py` | Embedding cache key normalization/model scoping, `InMemoryEmbeddingCache` LRU+TTL, `RedisEmbeddingCache` roundtrip & fail-open behavior, startup fallback, and `HybridRetriever` cache hit/miss verification. |
 | `test_postgres_metrics_store.py` | `PostgresMetricsStore` DDL initialization, `ON CONFLICT` JSONB upsert, feedback update, filtered `list_entries` + `dataset_builder` export, `health_check`, and FastAPI `GET /ready` `503` behavior on unhealthy DB. |
 | `test_rate_limit_cors.py` | Per-tenant `InMemoryRateLimiter` & `RedisRateLimiter` (fail-open + fallback), `X-RateLimit-*` & `429 Retry-After` responses on `/chat`, and FastAPI `CORSMiddleware` preflight verification. |
+| `test_streaming_memory.py` | Multi-tenant `InMemoryConversationStore` & `RedisConversationStore`, history-aware `rewrite_query` & `build_prompt`, `stream_chat` across Gemini/OpenAI/Ollama/`LLMGateway`, multi-turn `/chat`, `DELETE /sessions/{session_id}`, and `POST /chat/stream` SSE events. |
 
 ---
 

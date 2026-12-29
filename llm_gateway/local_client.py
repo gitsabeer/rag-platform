@@ -1,6 +1,7 @@
 import base64
+import json
 import requests
-from typing import List, Optional
+from typing import Iterator, List, Optional
 
 from config.settings import global_config
 
@@ -76,6 +77,35 @@ class LocalOllamaClient:
             raw=data,
             model=used_model,
         )
+
+    def stream_chat(self, req: ChatRequest) -> Iterator[str]:
+        model_name = req.model or self.chat_model_default or self.model
+        url = f"{self.ollama_host}/api/chat"
+
+        messages = [
+            {"role": str(msg.role).lower(), "content": msg.content}
+            for msg in req.messages
+        ]
+        options: dict = {"temperature": req.temperature}
+        if req.max_tokens is not None:
+            options["num_predict"] = req.max_tokens
+
+        payload = {
+            "model": model_name,
+            "stream": True,
+            "messages": messages,
+            "options": options,
+        }
+
+        with requests.post(url, json=payload, timeout=self.timeout, stream=True) as res:
+            res.raise_for_status()
+            for line in res.iter_lines(decode_unicode=True):
+                if not line:
+                    continue
+                data = json.loads(line)
+                token = data.get("message", {}).get("content", "")
+                if token:
+                    yield token
 
     def embed(self, req: EmbeddingRequest) -> EmbeddingResponse:
         model_name = req.model or self.embedding_model_default or self.model

@@ -3,6 +3,7 @@ from typing import Dict, Any, List
 
 from rag_graph.state import RAGState
 from retrieval.models import Citation
+from shared.memory import format_history
 
 def build_prompt_nodev1(state: RAGState, prompt_registry: PromptRegistry) -> dict:
     template = prompt_registry.context_fusion(tenant_id=state.get("tenant_id"))
@@ -74,6 +75,12 @@ def build_prompt_node(state: RAGState, prompt_registry: PromptRegistry) -> Dict[
                 query=query,
                 context_blocks=context_blocks,
             )
+
+        chat_history = state.get("chat_history") or []
+        if chat_history:
+            history_text = format_history(chat_history)
+            if history_text:
+                prompt = f"Conversation History:\n{history_text}\n\n{prompt}"
 
         return {
             "prompt": prompt,

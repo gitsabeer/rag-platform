@@ -4,7 +4,7 @@ Supports chat completions, batch embeddings, multimodal vision analysis, and LLM
 """
 
 import time
-from typing import Any, List, Optional
+from typing import Any, Iterator, List, Optional
 
 from google import genai
 from google.genai import types
@@ -75,6 +75,34 @@ class GeminiClient:
                 time.sleep(2 ** attempt)
 
         raise RuntimeError(f"Gemini chat failed after retries: {last_err}")
+
+    def stream_chat(self, req: ChatRequest) -> Iterator[str]:
+        model_name = req.model or self.chat_model_default
+
+        system_parts = [m.content for m in req.messages if m.role.lower() == "system"]
+        convo_parts = [
+            f"{m.role.upper()}: {m.content}"
+            for m in req.messages
+            if m.role.lower() != "system"
+        ]
+        contents = "\n".join(convo_parts) if convo_parts else ""
+
+        cfg_kwargs: dict[str, Any] = {"temperature": req.temperature}
+        if req.max_tokens is not None:
+            cfg_kwargs["max_output_tokens"] = req.max_tokens
+        if system_parts:
+            cfg_kwargs["system_instruction"] = "\n".join(system_parts)
+
+        config = types.GenerateContentConfig(**cfg_kwargs)
+        stream = self._client.models.generate_content_stream(
+            model=model_name,
+            contents=contents,
+            config=config,
+        )
+        for chunk in stream:
+            text = getattr(chunk, "text", None)
+            if text:
+                yield text
 
     def embed(self, req: EmbeddingRequest) -> EmbeddingResponse:
         model_name = req.model or self.embedding_model_default

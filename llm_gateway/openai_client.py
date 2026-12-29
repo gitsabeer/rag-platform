@@ -9,7 +9,7 @@ import base64
 import time
 import json
 import re
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 import openai
 
 from config.settings import global_config
@@ -56,6 +56,26 @@ class OpenAIClient:
                 time.sleep(2 ** attempt)
 
         raise RuntimeError(f"OpenAI chat failed after retries: {last_err}")
+
+    def stream_chat(self, req: ChatRequest) -> Iterator[str]:
+        model = req.model or self.chat_model_default
+        kwargs: dict[str, Any] = {
+            "model": model,
+            "messages": [m.model_dump() for m in req.messages],
+            "temperature": req.temperature,
+            "stream": True,
+        }
+        if req.max_tokens is not None:
+            kwargs["max_tokens"] = req.max_tokens
+
+        stream = self._client.chat.completions.create(**kwargs)
+        for chunk in stream:
+            if not getattr(chunk, "choices", None):
+                continue
+            delta = chunk.choices[0].delta
+            content = getattr(delta, "content", None)
+            if content:
+                yield content
 
     def embed(self, req: EmbeddingRequest) -> EmbeddingResponse:
         model = req.model or self.embedding_model_default

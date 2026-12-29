@@ -12,15 +12,16 @@ from llm_gateway.local_client import LocalClient
 from llm_gateway.openai_client import OpenAIClient
 from llm_gateway.router import LLMGateway
 from rag_graph.graph_builder import build_rag_graph
-from rag_graph.prompts import load_prompts
+from rag_graph.prompts import PromptRegistry, load_prompts
 from retrieval.hybrid_retriever import HybridRetriever
 from schemas.api import APIChatRequest, AuthContext
+from shared.memory import ConversationMemoryStore, build_conversation_store
 
 rag_router = APIRouter()
 
 
 @lru_cache(maxsize=1)
-def get_rag_graph():
+def get_llm_gateway() -> LLMGateway:
     openai_client = (
         OpenAIClient(
             api_key=global_config.openai_api_key,
@@ -45,16 +46,34 @@ def get_rag_graph():
         embedding_model_default=global_config.local_embedding_model,
         vision_model_default=global_config.local_vision_model,
     )
-    llm_gateway = LLMGateway(
+    return LLMGateway(
         openai_client=openai_client,
         gemini_client=gemini_client,
         local_client=local_client,
     )
-    retriever = HybridRetriever(llm_gateway)
+
+
+@lru_cache(maxsize=1)
+def get_retriever() -> HybridRetriever:
+    return HybridRetriever(get_llm_gateway())
+
+
+@lru_cache(maxsize=1)
+def get_prompt_registry() -> PromptRegistry:
+    return load_prompts()
+
+
+@lru_cache(maxsize=1)
+def get_conversation_store() -> ConversationMemoryStore:
+    return build_conversation_store()
+
+
+@lru_cache(maxsize=1)
+def get_rag_graph():
     return build_rag_graph(
-        llm_gateway=llm_gateway,
-        retriever=retriever,
-        prompt_registry=load_prompts(),
+        llm_gateway=get_llm_gateway(),
+        retriever=get_retriever(),
+        prompt_registry=get_prompt_registry(),
         max_retries=global_config.max_retries,
     )
 
@@ -65,6 +84,7 @@ async def rag_query(
     auth: AuthContext = Depends(get_auth_context),
     _rate_limit=Depends(enforce_rate_limit),
     graph=Depends(get_rag_graph),
+    memory: ConversationMemoryStore = Depends(get_conversation_store),
 ):
     query = request.query
     if global_config.enable_guardrails:
@@ -82,8 +102,15 @@ async def rag_query(
         tenant_id = request.tenant_id or auth.tenant_id
         user_groups = request.user_groups or auth.groups
 
+    chat_history = []
+    if request.session_id:
+        turns = await run_in_threadpool(memory.get_history, tenant_id, request.session_id)
+        chat_history = [t.model_dump() for t in turns]
+
     initial_state = {
         "query": query,
+        "session_id": request.session_id,
+        "chat_history": chat_history,
         "user_id": user_id,
         "tenant_id": tenant_id,
         "user_groups": user_groups,
@@ -94,6 +121,10 @@ async def rag_query(
     if isinstance(result, dict):
         if "answer" in result and global_config.enable_guardrails:
             result["answer"] = sanitize_output(result["answer"])
+        if request.session_id and result.get("answer"):
+            await run_in_threadpool(
+                memory.append_turn, tenant_id, request.session_id, query, result["answer"]
+            )
         if not request.debug:
             result = {k: v for k, v in result.items() if k not in {"debug", "raw_completion"}}
     return result

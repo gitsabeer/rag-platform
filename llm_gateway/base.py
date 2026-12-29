@@ -8,7 +8,7 @@ from retrieval.models import (
     VisionRequest,
     VisionResponse,
 )
-from typing import Protocol
+from typing import Iterator, Protocol
 
 class LLMClient(Protocol):
     class LLMResponse:
@@ -18,6 +18,10 @@ class LLMClient(Protocol):
 
 class ChatClient(Protocol):
     def chat(self, req: ChatRequest) -> ChatResponse: ...
+
+
+class StreamingChatClient(Protocol):
+    def stream_chat(self, req: ChatRequest) -> Iterator[str]: ...
 
 
 class EmbeddingClient(Protocol):

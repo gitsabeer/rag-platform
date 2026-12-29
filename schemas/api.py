@@ -26,6 +26,7 @@ class APIChatRequest(BaseModel):
     )
 
     query: str
+    session_id: Optional[str] = None
     tenant_id: Optional[str] = None
     user_id: Optional[str] = None
     user_groups: List[str] = Field(default_factory=list)
@@ -36,6 +37,7 @@ class APIChatRequest(BaseModel):
 
 class APIChatResponse(BaseModel):
     request_id: str
+    session_id: Optional[str] = None
     answer: str
     confidence: float = 0.0
     sources: List[str] = Field(default_factory=list)

@@ -8,7 +8,7 @@ from llm_gateway.local_embedding_client import LocalEmbeddingClient
 from llm_gateway.base import RerankClient
 from llm_gateway.base import EmbeddingClient
 from llm_gateway.base import ChatClient
-from typing import Optional
+from typing import Iterator, Literal, Optional
 from retrieval.models import RerankResult
 from retrieval.models import RerankRequest
 from config.settings import global_config
@@ -100,6 +100,25 @@ class LLMGateway:
         provider = provider or self._route_chat_provider(use_case, req)
         client = self._get_chat_client(provider)
         return client.chat(req)
+
+    def stream_chat(
+        self,
+        req: ChatRequest,
+        provider: ProviderName | None = None,
+        use_case: str | None = None,
+    ) -> Iterator[str]:
+        """
+        Streams chat completion tokens from the routed provider.
+        Falls back cleanly to yielding the full response if the client doesn't stream.
+        """
+        provider = provider or self._route_chat_provider(use_case, req)
+        client = self._get_chat_client(provider)
+        if hasattr(client, "stream_chat"):
+            yield from client.stream_chat(req)
+        else:
+            resp = client.chat(req)
+            if resp.content:
+                yield resp.content
 
     def embed(
         self,

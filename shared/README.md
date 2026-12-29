@@ -11,6 +11,7 @@ shared/
 ├── telemetry.py    # RAGLogEntry models & RAGTelemetryHandler (LangChain callback)
 ├── logger_util.py  # Colored console + rotating text & JSON file logging + timing decorator
 ├── security.py     # PII/secret redaction (redact_pii, redact_structure) & constant-time comparison
+├── memory.py       # Multi-tenant Redis/Valkey + in-memory ConversationMemoryStore for session_id history
 ├── constants.py    # Placeholder for platform-wide constants
 ├── types.py        # Placeholder for shared type aliases
 └── utils.py        # Placeholder for general helper functions

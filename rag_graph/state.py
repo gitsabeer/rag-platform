@@ -10,6 +10,8 @@ Every node reads some keys and writes some keys.
 class RAGState(TypedDict, total=False):
     query: str
     rewritten_query: str
+    session_id: Optional[str]
+    chat_history: List[Dict[str, str]]
     tenant_id: Optional[str]
     user_id: Optional[str]
     user_groups: List[str]

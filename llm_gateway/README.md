@@ -24,6 +24,7 @@ llm_gateway/
 | Protocol | Method Signature | Description |
 | :--- | :--- | :--- |
 | `ChatClient` | `chat(req: ChatRequest) -> ChatResponse` | Standard chat completion interface. |
+| `StreamingChatClient` | `stream_chat(req: ChatRequest) -> Iterator[str]` | Live token-by-token streaming interface (Gemini, OpenAI, Ollama, `LLMGateway`). |
 | `EmbeddingClient` | `embed(req: EmbeddingRequest) -> EmbeddingResponse` | Batch text embedding interface. |
 | `RerankClient` | `rerank(req: RerankRequest) -> RerankResult` | Relevance scoring / reranking interface. |
 | `VisionClient` | `analyze_image(req: VisionRequest) -> VisionResponse` | Multimodal Vision LLM image extraction interface. |
