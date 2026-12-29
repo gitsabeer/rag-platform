@@ -101,10 +101,14 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### 2. Start OpenSearch, Self-Hosted Redis (Valkey) & PostgreSQL Locally
+### 2. Start the Full Stack with Docker Compose
+
+Run the entire stack (**FastAPI + OpenSearch + Self-Hosted Valkey/Redis + PostgreSQL**) with one command:
 
 ```bash
-docker compose up -d opensearch redis postgres
+docker compose up -d --build
+# Or start only the backing databases if running uvicorn locally:
+# docker compose up -d opensearch redis postgres
 # Optional OpenSearch Dashboards on http://localhost:5601:
 # docker compose --profile dashboards up -d
 ```

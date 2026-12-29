@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 import logging
 from fastapi import FastAPI, BackgroundTasks, Depends
 from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes_feedback import feedback_router, get_metrics_store
 from app.api.routes_rag import get_rag_graph, rag_router
@@ -11,6 +12,7 @@ from app.core.errors import (
     ServiceUnavailableError,
     register_exception_handlers,
 )
+from app.core.rate_limit import enforce_rate_limit
 from config.settings import global_config
 from evaluation.metrics_store import MetricsStore
 from guardrails.checks import sanitize_output, validate_input
@@ -39,6 +41,17 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="RAG Platform API", lifespan=lifespan)
+
+# CORS middleware (automatically disables credentials if wildcard "*" origin is configured)
+_allow_creds = global_config.cors_allow_credentials and "*" not in global_config.cors_allowed_origins
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=global_config.cors_allowed_origins,
+    allow_credentials=_allow_creds,
+    allow_methods=global_config.cors_allowed_methods,
+    allow_headers=global_config.cors_allowed_headers,
+)
+
 register_exception_handlers(app)
 app.include_router(rag_router)
 app.include_router(feedback_router)
@@ -76,6 +89,7 @@ async def chat_endpoint(
     request: APIChatRequest,
     background_tasks: BackgroundTasks,
     auth: AuthContext = Depends(get_auth_context),
+    _rate_limit=Depends(enforce_rate_limit),
     graph=Depends(get_rag_graph),
     store: MetricsStore = Depends(get_metrics_store),
 ):

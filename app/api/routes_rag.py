@@ -4,6 +4,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.core.auth import get_auth_context
 from app.core.errors import GuardrailViolationError
+from app.core.rate_limit import enforce_rate_limit
 from config.settings import global_config
 from guardrails.checks import sanitize_output, validate_input
 from llm_gateway.gemini_client import GeminiClient
@@ -62,6 +63,7 @@ def get_rag_graph():
 async def rag_query(
     request: APIChatRequest,
     auth: AuthContext = Depends(get_auth_context),
+    _rate_limit=Depends(enforce_rate_limit),
     graph=Depends(get_rag_graph),
 ):
     query = request.query

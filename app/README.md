@@ -13,8 +13,9 @@ app/
 │   ├── routes_rag.py        # Mounted APIRouter for /rag/query & lazy cached get_rag_graph()
 │   └── routes_feedback.py   # Mounted APIRouter for /feedback & get_metrics_store()
 └── core/
-    ├── auth.py              # API-key / Bearer verification & multi-tenant AuthContext extraction
-    ├── errors.py            # Custom RAGPlatformError classes & JSON exception handlers
+    ├── auth.py              # API-key / Bearer / JWT OIDC verification & AuthContext extraction
+    ├── rate_limit.py        # Per-tenant Redis/Valkey rate limiter (with in-memory fallback & 429 headers)
+    ├── errors.py            # Custom RAGPlatformError classes (400/401/429/503) & JSON exception handlers
     ├── config.py            # Placeholder (global settings live in config/settings.py)
     └── logging.py           # Placeholder (structured logging lives in shared/logger_util.py)
 ```
@@ -40,7 +41,9 @@ app/
   - `api_key`: constant-time verification of `X-API-Key` / `Authorization: Bearer <key>` + required `X-Tenant-Id`.
   - `jwt`: cryptographic **JWT / OIDC** verification via `PyJWT` (`JWTVerifier`) supporting JWKS endpoints (`JWT_JWKS_URL` with caching & key rotation), static PEM public keys (`JWT_PUBLIC_KEY`), or explicit HS256 secrets (`JWT_SECRET_KEY`). Extracts `user_id`, `tenant_id` (including namespaced/nested claims), and `groups` strictly from verified claims—untrusted headers and JSON body overrides are ignored to prevent tenant/ACL spoofing.
 - **Guardrails (`guardrails/checks.py`):** Blocks blank, oversized, or prompt-injection queries (`400 guardrail_violation`) and sanitizes generated outputs.
-- **Structured Errors (`app/core/errors.py`):** Returns consistent `{"error": "...", "detail": "..."}` JSON payloads for `400`, `401`, `503`, and unhandled `500` errors without leaking tracebacks.
+- **Rate Limiting (`app/core/rate_limit.py`):** Per-tenant rate limiting backed by self-hosted Redis/Valkey (with fail-open + `InMemoryRateLimiter` fallback), emitting `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and `429 rate_limit_exceeded` + `Retry-After`.
+- **CORS (`app/main.py`):** Configurable `CORSMiddleware` via `CORS_ALLOWED_ORIGINS`, `CORS_ALLOW_CREDENTIALS`, `CORS_ALLOWED_METHODS`, and `CORS_ALLOWED_HEADERS`.
+- **Structured Errors (`app/core/errors.py`):** Returns consistent `{"error": "...", "detail": "..."}` JSON payloads for `400`, `401`, `429`, `503`, and unhandled `500` errors without leaking tracebacks.
 - **Lazy Initialization:** `get_rag_graph()` (`app/api/routes_rag.py`) and `get_metrics_store()` (`app/api/routes_feedback.py`) use `@lru_cache`, enabling fast startup and clean `app.dependency_overrides` in `pytest`.
 
 ---
@@ -57,4 +60,4 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 ## Remaining TODOs
 
-- Add Redis-backed per-tenant rate limiting and configurable CORS middleware.
+- Add streaming response endpoint (`POST /chat/stream` via SSE) and multi-turn session history (`session_id`).

@@ -1,4 +1,35 @@
 services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rag-api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Override localhost URLs from .env with internal Compose service hostnames
+      - OPENSEARCH_URL=http://opensearch:9200
+      - REDIS_URL=redis://redis:6379/0
+      - DATABASE_URL=postgresql://rag:rag@postgres:5432/rag_metrics
+    ports:
+      - "8000:8000"
+    volumes:
+      - hf-cache:/home/appuser/.cache/huggingface
+    depends_on:
+      opensearch:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
   opensearch:
     image: opensearchproject/opensearch:2.19.1
     container_name: rag-opensearch
@@ -76,3 +107,4 @@ services:
 volumes:
   opensearch-data:
   postgres-data:
+  hf-cache:

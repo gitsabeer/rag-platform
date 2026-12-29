@@ -222,17 +222,19 @@ class HybridRetriever:
         if not chunks:
             return 0.0
 
-        top = chunks[0].score
+        top = float(chunks[0].score)
         if reranked:
-            # Cross-encoder scores are typically logits; map via sigmoid to [0, 1]
-            top_prob = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, top))))
-            if len(chunks) == 1:
-                return float(top_prob)
-            second_prob = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, chunks[1].score))))
-            margin = max(0.0, top_prob - second_prob)
-            return float(max(0.0, min(1.0, 0.75 * top_prob + 0.25 * margin)))
+            # Modern sentence-transformers CrossEncoder (e.g. BAAI/bge-reranker-base)
+            # already applies Sigmoid() returning calibrated probabilities in [0, 1].
+            # Only apply sigmoid when scores fall outside [0, 1] (raw logits).
+            already_probabilities = all(0.0 <= float(c.score) <= 1.0 for c in chunks)
+            if already_probabilities:
+                prob = top
+            else:
+                prob = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, top))))
+            return round(float(max(0.0, min(1.0, prob))), 4)
 
         # RRF max theoretical score when rank=1 in both lists
         max_rrf = (self.vector_weight + self.bm25_weight) / (self.rrf_k + 1)
         norm_top = min(1.0, max(0.0, top / max_rrf)) if max_rrf > 0 else 0.0
-        return float(norm_top)
+        return round(float(norm_top), 4)

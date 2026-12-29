@@ -131,6 +131,21 @@ def test_hybrid_retriever_rrf_prevents_bm25_scale_domination():
     assert res.chunks[0].chunk_id == "c_shared"
     assert 0.0 <= res.confidence <= 1.0
 
+    # Calibrated [0, 1] BGE probabilities should NOT be double-sigmoided
+    from retrieval.models import RetrievedChunk
+    prob_chunks = [
+        RetrievedChunk(chunk_id="1", doc_id="d1", text="a", metadata={}, score=0.9768, source="hybrid+rerank"),
+        RetrievedChunk(chunk_id="2", doc_id="d2", text="b", metadata={}, score=0.9500, source="hybrid+rerank"),
+    ]
+    assert retriever._estimate_confidence(prob_chunks, reranked=True) == 0.9768
+
+    # Raw logits outside [0, 1] still map via sigmoid
+    logit_chunks = [
+        RetrievedChunk(chunk_id="1", doc_id="d1", text="a", metadata={}, score=4.0, source="hybrid+rerank"),
+        RetrievedChunk(chunk_id="2", doc_id="d2", text="b", metadata={}, score=-2.0, source="hybrid+rerank"),
+    ]
+    assert retriever._estimate_confidence(logit_chunks, reranked=True) > 0.98
+
 
 def test_pii_redaction_and_guardrails():
     raw = "Contact alice@example.com or 555-123-4567 with Bearer secretToken123 and sk-1234567890abcdef1234"

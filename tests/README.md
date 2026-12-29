@@ -14,6 +14,7 @@ Automated unit and API integration tests powered by `pytest`.
 | `test_jwt_auth.py` | RS256/HS256 JWT & OIDC JWKS verification, expiration/issuer/audience/tamper/alg-confusion checks, nested/namespaced claim extraction, and anti-spoofing enforcement on `/chat` and `/rag/query`. |
 | `test_embedding_cache.py` | Embedding cache key normalization/model scoping, `InMemoryEmbeddingCache` LRU+TTL, `RedisEmbeddingCache` roundtrip & fail-open behavior, startup fallback, and `HybridRetriever` cache hit/miss verification. |
 | `test_postgres_metrics_store.py` | `PostgresMetricsStore` DDL initialization, `ON CONFLICT` JSONB upsert, feedback update, filtered `list_entries` + `dataset_builder` export, `health_check`, and FastAPI `GET /ready` `503` behavior on unhealthy DB. |
+| `test_rate_limit_cors.py` | Per-tenant `InMemoryRateLimiter` & `RedisRateLimiter` (fail-open + fallback), `X-RateLimit-*` & `429 Retry-After` responses on `/chat`, and FastAPI `CORSMiddleware` preflight verification. |
 
 ---
 

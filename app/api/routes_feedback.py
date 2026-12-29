@@ -2,6 +2,7 @@ from functools import lru_cache
 from fastapi import APIRouter, BackgroundTasks, Depends
 
 from app.core.auth import get_auth_context
+from app.core.rate_limit import enforce_rate_limit
 from config.settings import global_config
 from evaluation.metrics_store import MetricsStore, build_metrics_store
 from schemas.api import AuthContext, FeedbackRequest
@@ -20,6 +21,7 @@ async def feedback_endpoint(
     request: FeedbackRequest,
     background_tasks: BackgroundTasks,
     auth: AuthContext = Depends(get_auth_context),
+    _rate_limit=Depends(enforce_rate_limit),
     store: MetricsStore = Depends(get_metrics_store),
 ):
     notes = (

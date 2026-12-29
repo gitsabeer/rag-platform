@@ -80,6 +80,22 @@ class GlobalConfig(BaseSettings):
     enable_pii_redaction: bool = True
     max_query_length: int = 4000
 
+    # Per-Tenant Rate Limiting (reuses self-hosted Redis/Valkey with in-memory fallback)
+    rate_limit_enabled: bool = True
+    rate_limit_backend: str = "redis"  # options: "redis", "memory", "none"
+    rate_limit_requests_per_minute: int = 60
+    rate_limit_window_seconds: int = 60
+
+    # CORS Middleware
+    cors_allowed_origins: list[str] = [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "http://localhost:8000",
+    ]
+    cors_allow_credentials: bool = True
+    cors_allowed_methods: list[str] = ["GET", "POST", "OPTIONS"]
+    cors_allowed_headers: list[str] = ["*"]
+
     # Metrics & Observability
     metrics_store_backend: str = "sqlite"  # options: "sqlite", "postgres", "logger"
     metrics_db_path: str = "logs/metrics.db"

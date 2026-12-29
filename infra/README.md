@@ -6,8 +6,8 @@ The `infra` directory houses Infrastructure as Code (IaC) scaffolding (`terrafor
 
 ## Existing Deployment Files
 
-- [`../Dockerfile`](../Dockerfile) — Non-root Python 3.12 production container image for the FastAPI RAG service with `/health` `HEALTHCHECK`.
-- [`../docker-compose.yml`](../docker-compose.yml) — Local single-node OpenSearch (`2.19.1`), self-hosted Valkey/Redis (`valkey/valkey:8-alpine` on port `6379` with `256mb` LRU eviction), PostgreSQL (`postgres:16-alpine` on port `5432` for `PostgresMetricsStore`), and optional OpenSearch Dashboards (`docker compose --profile dashboards up -d`).
+- [`../Dockerfile`](../Dockerfile) — Non-root Python 3.12 production container image (with OpenShift `restricted-v2` group-`0` writable `/app/logs` and HuggingFace cache dir) and `/health` `HEALTHCHECK`.
+- [`../docker-compose.yml`](../docker-compose.yml) — Full-stack local orchestration (`docker compose up -d --build`) running FastAPI (`api` on `:8000` with persistent `hf-cache`), OpenSearch (`:9200`), self-hosted Valkey/Redis (`:6379`), PostgreSQL (`:5432`), and optional OpenSearch Dashboards (`docker compose --profile dashboards up -d`).
 
 ## Directory Structure
 

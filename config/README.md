@@ -98,6 +98,14 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 | `enable_guardrails` | `ENABLE_GUARDRAILS` | `True` | Enable input validation (prompt-injection/length) and output sanitization. |
 | `enable_pii_redaction` | `ENABLE_PII_REDACTION` | `True` | Redact PII/tokens from telemetry logs and feedback notes before persistence. |
 | `max_query_length` | `MAX_QUERY_LENGTH` | `4000` | Maximum permitted user query character length. |
+| `rate_limit_enabled` | `RATE_LIMIT_ENABLED` | `True` | Enable per-tenant rate limiting on `/chat`, `/rag/query`, and `/feedback`. |
+| `rate_limit_backend` | `RATE_LIMIT_BACKEND` | `"redis"` | Rate limiter backend: `"redis"` (Valkey/Redis with automatic in-memory fallback), `"memory"`, or `"none"`. |
+| `rate_limit_requests_per_minute` | `RATE_LIMIT_REQUESTS_PER_MINUTE` | `60` | Maximum requests allowed per tenant per window. |
+| `rate_limit_window_seconds` | `RATE_LIMIT_WINDOW_SECONDS` | `60` | Rate limit window size in seconds. |
+| `cors_allowed_origins` | `CORS_ALLOWED_ORIGINS` | `["http://localhost:3000", "http://localhost:5173", "http://localhost:8000"]` | Allowed browser origins for FastAPI `CORSMiddleware`. |
+| `cors_allow_credentials` | `CORS_ALLOW_CREDENTIALS` | `True` | Allow credentials on CORS requests (auto-disabled if `"*"` is in origins). |
+| `cors_allowed_methods` | `CORS_ALLOWED_METHODS` | `["GET", "POST", "OPTIONS"]` | Allowed HTTP methods for CORS. |
+| `cors_allowed_headers` | `CORS_ALLOWED_HEADERS` | `["*"]` | Allowed request headers for CORS. |
 
 ### Metrics & Observability
 
