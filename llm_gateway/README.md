@@ -12,7 +12,7 @@ llm_gateway/
 ├── router.py                  # LLMGateway router, LLMConfig policies, and LLMProviderFactory cache
 ├── openai_client.py           # OpenAIClient via openai>=1.x SDK (chat, embed, vision, JSON rerank)
 ├── azure_client.py            # AzureOpenAIClient (ChatRequest/EmbeddingRequest + legacy support, tenacity retries)
-├── gemini_client.py           # GeminiClient via google-generativeai (chat, embed, vision, LLM rerank)
+├── gemini_client.py           # GeminiClient via google-genai SDK (chat, batch embed, vision, LLM rerank)
 ├── local_client.py            # LocalOllamaClient / LocalClient (Ollama HTTP API via requests: chat, embed, vision, rerank)
 └── local_embedding_client.py  # LocalEmbeddingClient (sentence-transformers or fastembed)
 ```
@@ -37,7 +37,7 @@ llm_gateway/
 | :--- | :--- | :--- | :--- | :--- |
 | `OpenAIClient` | `openai_client.py` | Chat, Embed, Vision, LLM Rerank | `gpt-4o`, `text-embedding-3-small` | Exponential backoff (`max_retries=3`, `timeout=30s`) |
 | `AzureOpenAIClient` | `azure_client.py` | Chat, Embed | Deployment names passed at init | `tenacity` random exponential retry (up to 3 attempts) |
-| `GeminiClient` | `gemini_client.py` | Chat, Embed, Vision, LLM Rerank | `gemini-1.5-pro`, `text-embedding-004` | Exponential backoff (`max_retries=3`, `timeout=30s`) |
+| `GeminiClient` | `gemini_client.py` | Chat, Batch Embed, Vision, LLM Rerank | `gemini-2.0-flash`, `text-embedding-004` | Exponential backoff (`max_retries=3`, `timeout=30s`) |
 | `LocalOllamaClient` (`LocalClient`) | `local_client.py` | Chat, Embed, Vision, Rerank | `llama3.1:latest`, `nomic-embed-text`, `llama3.2-vision` (`http://localhost:11434`) | Configurable HTTP timeout (`30s`) |
 | `LocalEmbeddingClient` | `local_embedding_client.py` | Embed | `BAAI/bge-small-en-v1.5` (`sentence-transformers` or `fastembed`) | In-process local execution |
 
@@ -83,4 +83,4 @@ print(response.content)
 
 ## Remaining TODOs
 
-- Migrate `gemini_client.py` from deprecated `google.generativeai` to the `google-genai` SDK.
+- Add token-usage & cost accounting metadata on `ChatResponse` / `VisionResponse`.

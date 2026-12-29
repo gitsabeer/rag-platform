@@ -71,7 +71,8 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 | `openai_vision_model` | `OPENAI_VISION_MODEL` | `"gpt-4o"` | Default OpenAI vision model. |
 | `openai_embedding_model` | `OPENAI_EMBEDDING_MODEL` | `"text-embedding-3-small"` | Default OpenAI embedding model. |
 | `gemini_api_key` | `GEMINI_API_KEY` | `""` | Google Gemini API key. |
-| `gemini_vision_model` | `GEMINI_VISION_MODEL` | `"gemini-1.5-pro"` | Default Gemini vision model. |
+| `gemini_chat_model` | `GEMINI_CHAT_MODEL` | `"gemini-2.0-flash"` | Default Gemini chat model. |
+| `gemini_vision_model` | `GEMINI_VISION_MODEL` | `"gemini-2.0-flash"` | Default Gemini vision model. |
 | `local_chat_model` | `LOCAL_CHAT_MODEL` | `"llama3.1:latest"` | Default local Ollama chat model. |
 | `local_vision_model` | `LOCAL_VISION_MODEL` | `"llama3.2-vision"` | Default local Ollama vision model. |
 | `max_image_size_mb` | `MAX_IMAGE_SIZE_MB` | `20` | Maximum allowed image size (MB) for `image_parser`. |

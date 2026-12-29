@@ -1,15 +1,22 @@
-import google.generativeai as genai
+"""
+Google Gemini client built on the official `google-genai` SDK.
+Supports chat completions, batch embeddings, multimodal vision analysis, and LLM reranking.
+"""
+
 import time
-from typing import Any, List
+from typing import Any, List, Optional
+
+from google import genai
+from google.genai import types
 
 from retrieval.models import (
     ChatMessage,
-    RerankRequest,
-    RerankResult,
     ChatRequest,
     ChatResponse,
     EmbeddingRequest,
     EmbeddingResponse,
+    RerankRequest,
+    RerankResult,
     VisionRequest,
     VisionResponse,
 )
@@ -19,39 +26,49 @@ class GeminiClient:
     def __init__(
         self,
         api_key: str,
-        chat_model_default: str = "gemini-1.5-pro",
+        chat_model_default: str = "gemini-2.0-flash",
         embedding_model_default: str = "text-embedding-004",
-        vision_model_default: str = "gemini-1.5-pro",
+        vision_model_default: str = "gemini-2.0-flash",
         max_retries: int = 3,
         timeout: float = 30.0,
+        client: Optional[Any] = None,
     ):
-        genai.configure(api_key=api_key)
+        self.api_key = api_key
         self.chat_model_default = chat_model_default
         self.embedding_model_default = embedding_model_default
         self.vision_model_default = vision_model_default
         self.max_retries = max_retries
         self.timeout = timeout
+        self._client = client if client is not None else genai.Client(api_key=api_key)
 
     def chat(self, req: ChatRequest) -> ChatResponse:
         model_name = req.model or self.chat_model_default
-        model = genai.GenerativeModel(model_name)
         last_err: Any = None
 
-        # Gemini expects a single prompt; we’ll just concatenate messages
-        prompt = "\n".join(f"{m.role.upper()}: {m.content}" for m in req.messages)
+        system_parts = [m.content for m in req.messages if m.role.lower() == "system"]
+        convo_parts = [
+            f"{m.role.upper()}: {m.content}"
+            for m in req.messages
+            if m.role.lower() != "system"
+        ]
+        contents = "\n".join(convo_parts) if convo_parts else ""
+
+        cfg_kwargs: dict[str, Any] = {"temperature": req.temperature}
+        if req.max_tokens is not None:
+            cfg_kwargs["max_output_tokens"] = req.max_tokens
+        if system_parts:
+            cfg_kwargs["system_instruction"] = "\n".join(system_parts)
+
+        config = types.GenerateContentConfig(**cfg_kwargs)
 
         for attempt in range(self.max_retries):
             try:
-                resp = model.generate_content(
-                    prompt,
-                    generation_config={
-                        "temperature": req.temperature,
-                        "max_output_tokens": req.max_tokens,
-                    },
-                    request_options={"timeout": self.timeout},
+                resp = self._client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=config,
                 )
-                content = resp.text
-                return ChatResponse(content=content, raw=resp, model=model_name)
+                return ChatResponse(content=resp.text or "", raw=resp, model=model_name)
             except Exception as e:
                 last_err = e
                 time.sleep(2 ** attempt)
@@ -64,15 +81,12 @@ class GeminiClient:
 
         for attempt in range(self.max_retries):
             try:
-                # Gemini embedding API: one text at a time
-                embeddings: List[List[float]] = []
-                for text in req.texts:
-                    resp = genai.embed_content(
-                        model=model_name,
-                        content=text,
-                    )
-                    embeddings.append(resp["embedding"])
-                return EmbeddingResponse(embeddings=embeddings, raw=None, model=model_name)
+                resp = self._client.models.embed_content(
+                    model=model_name,
+                    contents=req.texts,
+                )
+                embeddings = [list(emb.values) for emb in resp.embeddings]
+                return EmbeddingResponse(embeddings=embeddings, model=model_name)
             except Exception as e:
                 last_err = e
                 time.sleep(2 ** attempt)
@@ -81,21 +95,24 @@ class GeminiClient:
 
     def analyze_image(self, req: VisionRequest) -> VisionResponse:
         model_name = req.model or self.vision_model_default
-        model = genai.GenerativeModel(model_name)
         last_err: Any = None
 
-        gen_config: dict[str, Any] = {"temperature": req.temperature}
+        cfg_kwargs: dict[str, Any] = {"temperature": req.temperature}
         if req.max_tokens is not None:
-            gen_config["max_output_tokens"] = req.max_tokens
+            cfg_kwargs["max_output_tokens"] = req.max_tokens
+        config = types.GenerateContentConfig(**cfg_kwargs)
 
-        image_part = {"mime_type": req.mime_type, "data": req.image_bytes}
+        image_part = types.Part.from_bytes(
+            data=req.image_bytes,
+            mime_type=req.mime_type,
+        )
 
         for attempt in range(self.max_retries):
             try:
-                resp = model.generate_content(
-                    [req.prompt, image_part],
-                    generation_config=gen_config,
-                    request_options={"timeout": self.timeout},
+                resp = self._client.models.generate_content(
+                    model=model_name,
+                    contents=[req.prompt, image_part],
+                    config=config,
                 )
                 return VisionResponse(content=resp.text or "", raw=resp, model=model_name)
             except Exception as e:
@@ -104,63 +121,61 @@ class GeminiClient:
 
         raise RuntimeError(f"Gemini vision failed after retries: {last_err}")
 
-
     def rerank(self, req: RerankRequest) -> RerankResult:
         if not req.chunks:
-            return RerankResult(query_used=req.query, chunks=[], top_k_selected=0, debug={"status": "no_chunks"})
-            
-        # Build the prompt in the format Gemini expects for ranking
-        # "Query: ... Context: ..."
-        prompt = ""
-        for chunk in req.chunks:
-            prompt += f"Query: {req.query}\nContext: {chunk.text}\nScore: "
-            
-        chat_req = ChatRequest(
-            messages=[
-                ChatMessage(role="user", content=prompt)
-            ],
-            model=self.chat_model_default,
-            temperature=0.0  # Deterministic scoring
+            return RerankResult(
+                query_used=req.query,
+                chunks=[],
+                top_k_selected=0,
+                debug={"status": "no_chunks"},
+            )
+
+        prompt = (
+            "Score each chunk's relevance to the query on a scale from 0.0 to 10.0. "
+            "Return one float per line in the exact same order.\n\n"
         )
-        
+        for idx, chunk in enumerate(req.chunks, start=1):
+            prompt += f"[{idx}] Query: {req.query}\nContext: {chunk.text}\n\n"
+
+        chat_req = ChatRequest(
+            messages=[ChatMessage(role="user", content=prompt)],
+            model=self.chat_model_default,
+            temperature=0.0,
+        )
+
         try:
             resp = self.chat(chat_req)
-            content = resp.content
-            
-            # Expect Gemini to return a list of floats
-            # e.g., "9.2\n8.5\n7.1"
             scores: List[float] = []
-            for line in content.strip().split('\n'):
+            for line in resp.content.strip().splitlines():
                 try:
                     scores.append(float(line.strip()))
                 except ValueError:
                     continue
-                
+
             if not scores:
                 raise ValueError("No scores parsed from Gemini response")
-                
-            # Pair scores with chunks
-            chunk_scores = sorted(zip(req.chunks, scores), key=lambda x: x[1], reverse=True)
-            
-            # Assign scores back to chunks
-            for chunk, score in chunk_scores:
-                chunk.score = score
-                
-            sorted_chunks = [chunk for chunk, score in chunk_scores][:req.top_k]
-            
+
+            chunk_scores = sorted(
+                zip(req.chunks, scores),
+                key=lambda x: x[1],
+                reverse=True,
+            )
+            sorted_chunks = [
+                chunk.model_copy(update={"score": score})
+                for chunk, score in chunk_scores[: req.top_k]
+            ]
+
             return RerankResult(
                 query_used=req.query,
                 chunks=sorted_chunks,
                 top_k_selected=len(sorted_chunks),
-                debug={"reranker_model": resp.model, "llm_rerank": True}
+                debug={"reranker_model": resp.model, "llm_rerank": True},
             )
-            
         except Exception as e:
-            # Fallback to original score/order if parsing fails
-            fallback_chunks = sorted(req.chunks, key=lambda x: x.score, reverse=True)[:req.top_k]
+            fallback_chunks = sorted(req.chunks, key=lambda x: x.score, reverse=True)[: req.top_k]
             return RerankResult(
                 query_used=req.query,
                 chunks=fallback_chunks,
                 top_k_selected=len(fallback_chunks),
-                debug={"error": str(e), "llm_rerank": False}
+                debug={"error": str(e), "llm_rerank": False},
             )

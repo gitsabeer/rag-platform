@@ -77,6 +77,7 @@ def _build_default_gateway() -> LLMGateway:
     gemini_client = (
         GeminiClient(
             api_key=global_config.gemini_api_key,
+            chat_model_default=global_config.gemini_chat_model,
             vision_model_default=global_config.gemini_vision_model,
         )
         if global_config.gemini_api_key

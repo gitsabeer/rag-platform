@@ -25,9 +25,9 @@ flowchart LR
 | File | Status | Description |
 | :--- | :--- | :--- |
 | `filesystem.py` | Implemented | Provides `load_from_directory(root, source, tenant_id)` (streams `.pdf`, `.docx`, `.md`/`.markdown`, `.txt`, `.html`/`.htm`, and image files with MIME metadata) and `FilesystemConnector` (SHA-256 `doc_id` scanning). |
-| `s3.py` | Placeholder | Planned AWS S3 / object storage connector. |
-| `notion.py` | Placeholder | Planned Notion workspace connector. |
-| `confluence.py` | Placeholder | Planned Atlassian Confluence connector. |
+| `s3.py` | Implemented | `S3Connector` / `load_from_s3` streams supported files from AWS S3 / S3-compatible buckets (lazy `boto3`, pagination, ETag versioning, tenant/ACL metadata). |
+| `notion.py` | Implemented | `NotionConnector` queries Notion databases and pages via REST API, recursively rendering blocks (headings, lists, code, tables) into Markdown `RawDocument`s. |
+| `confluence.py` | Implemented | `ConfluenceConnector` fetches pages by space key or CQL (Basic Auth or Bearer PAT) and emits wrapped HTML `RawDocument`s for `html_parser`. |
 
 ### 2. `parsers/` — Format Extraction
 
@@ -45,8 +45,8 @@ flowchart LR
 
 | File | Status | Description |
 | :--- | :--- | :--- |
-| `semantic_chunker.py` | Implemented | `semantic_chunk(doc, max_chars=1200, overlap_chars=200)` performs paragraph-based chunking with deterministic RFC 4122 `uuid5` IDs (`tenant_id:doc_id:version:order` for idempotent re-ingestion) and propagates `[Page N]` page numbers into chunk metadata. Also defines a lazy `SemanticChunker` class. |
-| `table_handler.py` | Placeholder | Planned structured table extraction and preservation. |
+| `semantic_chunker.py` | Implemented | `semantic_chunk(doc, max_chars=1200, overlap_chars=200)` performs paragraph-based chunking with deterministic RFC 4122 `uuid5` IDs, propagates `[Page N]` page numbers, and delegates tables to `table_handler` (`has_table` metadata). |
+| `table_handler.py` | Implemented | Extracts Markdown & HTML tables (`extract_markdown_tables`, `html_tables_to_markdown`), segments prose vs. tables (`segment_text_and_tables`), and splits oversized tables while repeating the header row (`split_large_table`). |
 
 ### 4. `enrichment/` — Metadata & Summarization
 
@@ -102,5 +102,5 @@ python -m ingestion.jobs.reindex ./path/to/documents --tenant_id default --purge
 
 ## Remaining TODOs
 
-- Implement cloud connectors (`s3.py`, `notion.py`, `confluence.py`) and structured table extraction (`table_handler.py`).
 - Connect `watch_changes.py` `process_change_event()` to a Kafka / Service Bus consumer for distributed streaming ingestion.
+- Add CLI `--source` flags in `batch_ingest.py` to invoke `S3Connector`, `ConfluenceConnector`, and `NotionConnector` directly from the CLI.

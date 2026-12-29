@@ -9,7 +9,7 @@ A modular, multi-tenant **Retrieval-Augmented Generation (RAG)** platform built 
 ```mermaid
 flowchart TD
     subgraph Offline["Offline & Incremental Ingestion"]
-        Sources["Document Sources<br/>(Filesystem, S3*, Notion*, Confluence*)"]
+        Sources["Document Sources<br/>(Filesystem, S3, Notion, Confluence)"]
         Parsers["Parsers<br/>(PDF + Vision Fallback, DOCX, MD, HTML, TXT, Images)"]
         Chunker["Semantic Chunker<br/>(Deterministic UUIDv5 + Page Metadata)"]
         Enrich["Metadata Enrichment &amp; LLM Summarization"]
@@ -79,7 +79,7 @@ flowchart TD
 
 - **API & Validation:** FastAPI, Uvicorn, Pydantic v2, `pydantic-settings`, `python-dotenv`
 - **Agentic Orchestration:** LangGraph, LangChain / `langchain-core`
-- **LLM, Vision & Embeddings:** OpenAI (`openai>=1.50`), Azure OpenAI, Google Gemini (`google-generativeai`), Ollama (HTTP), SentenceTransformers, FastEmbed
+- **LLM, Vision & Embeddings:** OpenAI (`openai>=1.50`), Azure OpenAI, Google Gemini (`google-genai>=1.0`), Ollama (HTTP), SentenceTransformers, FastEmbed
 - **Search & Vector Backends:** OpenSearch (`opensearch-py`), Weaviate v4 (`weaviate-client`)
 - **Parsers:** `pypdf`, `python-docx`, stdlib `html.parser`, Vision LLM (`image_parser.py`)
 - **Testing & Resilience:** `pytest`, `httpx`, `tenacity`
@@ -169,7 +169,6 @@ python -m evaluation.ragas_runner logs/eval_dataset.jsonl --output logs/eval_rep
 
 ## Remaining Roadmap
 
-- **Ingestion:** S3, Notion, and Confluence connectors; structured table extraction (`table_handler.py`); Kafka/Service Bus consumer hook for `watch_changes.py`.
-- **LLM Gateway:** Migrate `gemini_client.py` from deprecated `google.generativeai` to `google-genai`.
+- **Ingestion:** Kafka/Service Bus consumer hook for `watch_changes.py` and CLI source routing for S3/Confluence/Notion.
 - **Retrieval & Caching:** Redis embedding/query cache and retrieval confidence gating in `rag_graph`.
 - **Auth & Infra:** JWT/OIDC middleware in `app/core/auth.py`, PostgreSQL/ClickHouse warehouse `MetricsStore`, and Terraform modules in `infra/terraform/`.

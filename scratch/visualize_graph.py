@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 # Mock heavy libraries before importing anything else
 sys.modules["sentence_transformers"] = MagicMock()
 sys.modules["fastembed"] = MagicMock()
-sys.modules["google.generativeai"] = MagicMock()
+sys.modules["google.genai"] = MagicMock()
 
 from config.settings import global_config
 from llm_gateway.router import LLMGateway
