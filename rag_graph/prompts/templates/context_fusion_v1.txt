@@ -1,0 +1,20 @@
+ 
+User Query:
+{query}
+
+Context Chunks:
+{context_blocks}
+
+Instructions:
+- Answer the user’s query using ONLY the context above.
+- Cite sources using [index].
+- If the answer cannot be found in the context, say:
+  "Not found in the provided context."
+- Do not use external knowledge.
+- Do not hallucinate.
+- Do not guess.
+- Do not add disclaimers.
+
+Output format:
+- Direct answer
+- Citations inline

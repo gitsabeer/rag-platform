@@ -1,0 +1,13 @@
+Summarize the following text in 1–2 sentences.
+
+Rules:
+- Capture the core meaning.
+- No hallucinations.
+- No external knowledge.
+- No citations.
+- Max 200 characters.
+
+Text:
+{text}
+
+Return only the summary.

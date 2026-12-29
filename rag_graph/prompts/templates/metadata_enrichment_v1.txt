@@ -1,0 +1,11 @@
+Extract a short, meaningful title for the following document section.
+
+Rules:
+- Max 8 words.
+- No hallucinations.
+- Use only the text provided.
+
+Text:
+{text}
+
+Return only the title.

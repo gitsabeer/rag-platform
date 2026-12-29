@@ -1,0 +1,16 @@
+Your task is to verify whether the answer is fully supported by the provided context.
+
+Query:
+{query}
+
+Answer:
+{answer}
+
+Context:
+{context_blocks}
+
+Rules:
+- Check every factual claim in the answer against the provided context.
+- If every factual claim is explicitly supported by the context, set "is_grounded" to true and "needs_rerun" to false.
+- If any part of the answer is unsupported or contradicts the context, set "is_grounded" to false and "needs_rerun" to true.
+- Return ONLY a JSON object with keys: "is_grounded", "reasoning", "needs_rerun", "confidence".

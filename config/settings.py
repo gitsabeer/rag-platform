@@ -1,0 +1,91 @@
+from pydantic import ConfigDict
+from pydantic_settings import BaseSettings
+
+class GlobalConfig(BaseSettings):
+    default_top_k: int = 5
+    default_tenant_id: str = "default"
+    default_user_groups: list[str] = []
+    
+    vector_db_provider: str = "opensearch"
+    bm25_db_provider: str = "opensearch"
+    index_name: str = "RAGChunk"
+    
+    weaviate_url: str = "http://localhost:8080"
+    weaviate_api_key: str | None = None
+    weaviate_host: str = "localhost"
+    weaviate_port: int = 8080
+    weaviate_grpc_port: int = 50051
+
+    opensearch_url: str = "http://localhost:9200"
+    opensearch_user: str = "admin"
+    opensearch_password: str = "admin"
+    opensearch_verify_certs: bool = True
+    opensearch_knn_engine: str = "lucene"      # options: "lucene", "faiss", "nmslib"
+    opensearch_knn_space_type: str = "cosinesimil"
+    
+    # Embedding Configuration
+    embedding_mode: str = "local"  # options: "local", "cloud"
+    local_embedding_library: str = "sentence-transformers" # options: "sentence-transformers", "fastembed"
+    local_embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_dimension: int | None = None
+    reranker_model: str = "bge-reranker-base"
+    
+    # LLM Configuration
+    default_chat_provider: str = "gemini"
+    default_embedding_provider: str = "local"
+    vision_provider: str | None = None  # defaults to default_chat_provider when None
+    max_retries: int = 2
+    
+    # API Keys & Model Names
+    openai_api_key: str = ""
+    openai_chat_model: str = "gpt-4o"
+    openai_vision_model: str = "gpt-4o"
+    openai_embedding_model: str = "text-embedding-3-small"
+    
+    gemini_api_key: str = ""
+    gemini_vision_model: str = "gemini-1.5-pro"
+    
+    local_chat_model: str = "llama3.1:latest"
+    local_vision_model: str = "llama3.2-vision"
+    max_image_size_mb: int = 20
+
+    # Security & Guardrails
+    require_auth: bool = False
+    api_key: str = ""
+    enable_guardrails: bool = True
+    enable_pii_redaction: bool = True
+    max_query_length: int = 4000
+
+    # Metrics & Observability
+    metrics_store_backend: str = "sqlite"  # options: "sqlite", "logger"
+    metrics_db_path: str = "logs/metrics.db"
+    # local_embedding_model is already defined above
+
+    @property
+    def resolved_embedding_dimension(self) -> int:
+        if self.embedding_dimension is not None:
+            return self.embedding_dimension
+
+        known_dimensions = {
+            "BAAI/bge-small-en-v1.5": 384,
+            "sentence-transformers/all-MiniLM-L6-v2": 384,
+            "all-MiniLM-L6-v2": 384,
+            "BAAI/bge-base-en-v1.5": 768,
+            "nomic-embed-text": 768,
+            "text-embedding-004": 768,
+            "BAAI/bge-large-en-v1.5": 1024,
+            "text-embedding-3-small": 1536,
+            "text-embedding-ada-002": 1536,
+            "text-embedding-3-large": 3072,
+        }
+        if self.embedding_mode == "local":
+            return known_dimensions.get(self.local_embedding_model, 384)
+        if self.default_embedding_provider == "openai":
+            return known_dimensions.get(self.openai_embedding_model, 1536)
+        if self.default_embedding_provider == "gemini":
+            return 768
+        return 768
+    
+    model_config = ConfigDict(env_file=".env", extra="ignore")
+
+global_config = GlobalConfig()

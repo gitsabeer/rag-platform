@@ -1,0 +1,4 @@
+Original Query: {query}
+Failure Reason: {reasoning}
+
+Please provide a rewritten query.

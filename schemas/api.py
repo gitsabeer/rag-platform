@@ -1,0 +1,37 @@
+"""
+HTTP API request/response DTOs and authentication context schemas.
+"""
+
+from typing import Any, Dict, List, Optional
+from pydantic import BaseModel, Field
+
+
+class AuthContext(BaseModel):
+    user_id: str = "anonymous"
+    tenant_id: str = "default"
+    groups: List[str] = Field(default_factory=list)
+
+
+class APIChatRequest(BaseModel):
+    query: str
+    tenant_id: Optional[str] = None
+    user_id: Optional[str] = None
+    user_groups: List[str] = Field(default_factory=list)
+    filters: Optional[Dict[str, Any]] = None
+    top_k: Optional[int] = None
+    debug: bool = False
+
+
+class APIChatResponse(BaseModel):
+    request_id: str
+    answer: str
+    confidence: float = 0.0
+    sources: List[str] = Field(default_factory=list)
+    citations: List[Dict[str, Any]] = Field(default_factory=list)
+    debug: Dict[str, Any] = Field(default_factory=dict)
+
+
+class FeedbackRequest(BaseModel):
+    request_id: str
+    feedback: int  # e.g., 1 or -1
+    notes: Optional[str] = None

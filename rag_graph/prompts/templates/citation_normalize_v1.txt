@@ -1,0 +1,22 @@
+Normalize citations in the answer.
+
+Rules:
+- Convert any citation format to [index].
+- Remove duplicate citations.
+- Ensure citations appear immediately after the claim they support.
+- Do not modify the meaning of the answer.
+- Merge consecutive citations from the same source: [0][0] → [0].
+- Merge citations that refer to the same fact: [0][1] → [0,1].
+- Remove duplicate citations.
+- Keep citations ordered.
+- Preserve all facts and claims.
+- Do NOT rewrite the answer.
+- Do NOT change the meaning.
+
+Answer:
+{answer}
+
+
+Rules:
+
+Return only the normalized answer with correct inline citations.

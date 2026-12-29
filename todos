@@ -1,0 +1,183 @@
+
+embedding_client - hybrid_retriever.py
+    if llm gateway used as embedding client then Use a fast cache like Redis
+
+
+enrich_metadata method need to implement propertly
+
+A full working test suite (pytest) for the RAG graph
+A Postman collection for testing all endpoints
+A full stubbed environment so you can test without any external services
+A Docker Compose setup for local vector DB + BM25
+
+If you want, next we can add audit logging (who saw which chunks when) and PII‑safe logging so you can debug retrieval without leaking sensitive content.
+
+
+Retrieval Pipeline (Online)
+query processing
+Fusion (e.g., Reciprocal Rank Fusion)
+2. Reranking
+BGE-reranker or similar
+3. Generation
+LLM prompt with generated answer + confidence
+Fallback to web search if confidence < threshold
+
+
+
+Fusion + Generation Layer
+FiD , FiE
+Prompt Construction
+LLM Generation  - Done
+Answer Formatting
+Answer Selection 
+
+Evaluation Layer : Measures retrieval precision, grounding, hallucination rate
+Use:
+RAGAS
+Ares
+TruLens
+Human eval
+
+Metrics:
+Retrieval precision
+Faithfulness
+Grounding
+Hallucination rate
+Answer relevance
+
+
+Message bus: Kafka / Service Bus for ingestion events
+
+Observability:
+OpenTelemetry tracing across FastAPI, LangGraph, retrieval, LLM Gateway
+
+Dashboards for:
+P95 latency (overall, retrieval, LLM)
+Token usage per tenant
+Retrieval quality (from eval)
+
+Security:
+Tenant-aware filters in retrieval
+ACLs in chunk metadata
+PII redaction in logs
+
+
+
+
+/ingestion/
+/retrieval/
+/fusion/
+/orchestrator/
+/evaluation/
+
+1. ----------------------------------------------Ingestion Layer
+🔹--Document Loader                                               - Done with langgraph
+PDFs, HTML, Markdown, 
+URL, Notion, Confluence, SQL, APIs
+Normalize → clean → extract text
+
+🔹--Chunker
+Recursive semantic splitting                                    - Done with langgraph
+Section-aware splitting
+Table/image extraction
+Title propagation
+Goal: Each chunk = one coherent idea.       
+
+🔹--Metadata enrichment: 
+Extract title, author, dates, section from document structure.
+Compute source_type from filename/content.
+LLM-generated summary and keywords per chunk.                   - Done with langgraph
+
+🔹--Embedding model
+Chunk embedding
+Summary embedding (improves recall)
+
+🔹--Indexing :This enables hybrid retrieval.
+Vector DB (Pinecone, Weaviate, LanceDB, Azure AI Search)            - Done with langgraph
+BM25 index                                                          - Done with langgraph
+Metadata index                                                      - Done with langgraph
+
+Chunking:
+Add chunk_id, parent_id, doc_id, page_number metadata.
+Object store: S3 / Blob for raw + parsed docs
+
+2. ----------------------------------------------Retrieval Layer
+
+--Query encoder
+
+--Hybrid search (vector + BM25)
+
+--Reranker
+bge-reranker                                                        - Done with langgraph
+Cohere Rerank
+
+--Top‑K selector
+Top 3–5 chunks                                                      - Done with langgraph
+Remove duplicates
+Remove low-signal chunks
+
+3. ----------------------------------------------Fusion + Generation Layer
+
+--FiD or FiE fusion
+
+--LLM generation
+Grounded answer
+Citations
+Confidence score
+Optional: chain-of-thought (hidden)
+
+4. ----------------------------------------------Orchestrator Layer
+
+--Query router : clasify intent
+
+--Search strategy selector
+
+--Prompt builder
+Query
+Top‑K chunks
+Metadata
+Instructions
+Citation format
+
+--Self-Correction Loop
+LLM checks:
+Did I retrieve the right docs
+Do I need to re-search
+Do I need to refine the query
+
+--Multi-Step Reasoning
+Plan → retrieve → reason → refine → answer
+This is the “agentic” part of RAG.
+
+5. ----------------------------------------------Evaluation Layer
+
+--RAGAS or similar evaluation framework
+
+--Measures retrieval precision, grounding, hallucination rate
+
+                ┌──────────────────────────────┐
+                │      Document Sources        │
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+                │     Ingestion Pipeline       │
+                │ Chunking | Metadata | Embed  │
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+                │   Vector DB + BM25 Index     │
+                └──────────────┬───────────────┘
+                               ▼
+User Query → Query Rewriter → Hybrid Retrieval → Reranker → Top‑K Chunks
+                               ▼
+                ┌──────────────────────────────┐
+                │   Fusion-in-Decoder (FiD)    │
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+                │         LLM Generator        │
+                └──────────────┬───────────────┘
+                               ▼
+                ┌──────────────────────────────┐
+                │     Answer + Citations       │
+                └──────────────────────────────┘
