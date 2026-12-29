@@ -20,19 +20,24 @@ def rewrite_query_node(
     When multi-turn `chat_history` is present, resolves coreferences/follow-ups
     into a standalone search query.
     """
-    query = state.get("query", "")
+    query = (state.get("query") or "").strip()
     chat_history = state.get("chat_history") or []
+
+    # Standalone first-turn queries do not need LLM rewriting; rewriting often replaces
+    # domain acronyms (e.g. SLA, PTO, TTL) or adds speculative words that degrade
+    # cross-encoder reranker confidence and adds an unnecessary LLM roundtrip.
+    if not chat_history:
+        return {"rewritten_query": query}
 
     template = prompt_registry.query_rewrite(tenant_id=state.get("tenant_id"))
     prompt_content = template.replace("{query}", query)
 
-    if chat_history:
-        history_block = format_history(chat_history)
-        prompt_content = (
-            f"Recent Conversation History:\n{history_block}\n\n"
-            "Resolve any pronouns or follow-up references using the conversation history above.\n\n"
-            f"{prompt_content}"
-        )
+    history_block = format_history(chat_history)
+    prompt_content = (
+        f"Recent Conversation History:\n{history_block}\n\n"
+        "Resolve any pronouns or follow-up references using the conversation history above.\n\n"
+        f"{prompt_content}"
+    )
 
     try:
         result = llm_gateway.chat(

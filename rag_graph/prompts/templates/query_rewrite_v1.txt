@@ -1,15 +1,14 @@
- Rewrite the user query to improve retrieval quality.
+Rewrite the user query only if needed to make it a clear, self-contained search query.
 
 Rules:
-- Preserve the original meaning.
-- Expand abbreviations.
-- Add missing keywords.
-- Remove ambiguity.
+- If the original query is already clear and self-contained, return it unchanged.
+- Preserve all exact acronyms, technical terms, product names, and numbers (e.g., keep "SLA", "PTO", "TTL", "4" as written; do NOT replace acronyms or spell out numbers).
+- Do NOT invent speculative extra words or synonyms that are not in the query or conversation history.
+- Resolve pronouns or follow-up references using the conversation history when provided.
 - Do NOT answer the query.
-- Do NOT add new facts.
 
 Original query:
 {query}
 
-Return ONLY the rewritten query.
- 
+Return ONLY the final query text.
+

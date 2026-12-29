@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -27,9 +28,12 @@
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 
-    html, body {
+    html,
+    body {
       margin: 0;
       padding: 0;
       height: 100%;
@@ -124,7 +128,9 @@
       background: var(--red-soft);
     }
 
-    .status-pill.error .status-dot { background: var(--red); }
+    .status-pill.error .status-dot {
+      background: var(--red);
+    }
 
     .card {
       background: var(--panel-2);
@@ -203,7 +209,11 @@
       flex-shrink: 0;
     }
 
-    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
 
     .slider {
       position: absolute;
@@ -226,8 +236,13 @@
       transition: 0.2s;
     }
 
-    .switch input:checked + .slider { background: var(--accent); }
-    .switch input:checked + .slider::before { transform: translateX(17px); }
+    .switch input:checked+.slider {
+      background: var(--accent);
+    }
+
+    .switch input:checked+.slider::before {
+      transform: translateX(17px);
+    }
 
     .btn {
       display: inline-flex;
@@ -347,17 +362,22 @@
       line-height: 1.4;
     }
 
-    .upload-status.show { display: block; }
+    .upload-status.show {
+      display: block;
+    }
+
     .upload-status.success {
       background: var(--green-soft);
       border: 1px solid rgba(16, 185, 129, 0.35);
       color: #6ee7b7;
     }
+
     .upload-status.error {
       background: var(--red-soft);
       border: 1px solid rgba(244, 63, 94, 0.35);
       color: #fda4af;
     }
+
     .upload-status.info {
       background: var(--accent-soft);
       border: 1px solid rgba(99, 102, 241, 0.35);
@@ -411,7 +431,9 @@
       text-decoration: none;
     }
 
-    .sidebar-footer a:hover { text-decoration: underline; }
+    .sidebar-footer a:hover {
+      text-decoration: underline;
+    }
 
     /* Main chat panel */
     .main {
@@ -552,8 +574,13 @@
       gap: 6px;
     }
 
-    .msg-row.user { align-items: flex-end; }
-    .msg-row.assistant { align-items: flex-start; }
+    .msg-row.user {
+      align-items: flex-end;
+    }
+
+    .msg-row.assistant {
+      align-items: flex-start;
+    }
 
     .msg-bubble {
       max-width: 88%;
@@ -577,18 +604,32 @@
       max-width: 100%;
     }
 
-    .msg-content p { margin: 0 0 10px; }
-    .msg-content p:last-child { margin-bottom: 0; }
-    .msg-content h1, .msg-content h2, .msg-content h3 {
+    .msg-content p {
+      margin: 0 0 10px;
+    }
+
+    .msg-content p:last-child {
+      margin-bottom: 0;
+    }
+
+    .msg-content h1,
+    .msg-content h2,
+    .msg-content h3 {
       margin: 12px 0 6px;
       font-size: 15px;
       color: #fff;
     }
-    .msg-content ul, .msg-content ol {
+
+    .msg-content ul,
+    .msg-content ol {
       margin: 6px 0 10px 20px;
       padding: 0;
     }
-    .msg-content li { margin-bottom: 4px; }
+
+    .msg-content li {
+      margin-bottom: 4px;
+    }
+
     .msg-content code {
       font-family: var(--font-mono);
       font-size: 12.5px;
@@ -598,6 +639,7 @@
       border: 1px solid var(--border-soft);
       color: #c7d2fe;
     }
+
     .msg-content pre {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -606,23 +648,28 @@
       overflow-x: auto;
       margin: 8px 0;
     }
+
     .msg-content pre code {
       background: transparent;
       border: none;
       padding: 0;
       color: var(--text);
     }
+
     .msg-content table {
       width: 100%;
       border-collapse: collapse;
       margin: 10px 0;
       font-size: 13px;
     }
-    .msg-content th, .msg-content td {
+
+    .msg-content th,
+    .msg-content td {
       border: 1px solid var(--border);
       padding: 7px 10px;
       text-align: left;
     }
+
     .msg-content th {
       background: var(--panel-2);
       color: #cbd5e1;
@@ -661,7 +708,11 @@
       animation: blink 0.9s steps(1) infinite;
     }
 
-    @keyframes blink { 50% { opacity: 0; } }
+    @keyframes blink {
+      50% {
+        opacity: 0;
+      }
+    }
 
     .msg-footer {
       margin-top: 12px;
@@ -775,7 +826,9 @@
       gap: 6px;
     }
 
-    .sources-drawer.open { display: flex; }
+    .sources-drawer.open {
+      display: flex;
+    }
 
     .source-item {
       display: flex;
@@ -870,7 +923,10 @@
     }
 
     @media (max-width: 900px) {
-      .app-shell { grid-template-columns: 1fr; }
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+
       .sidebar {
         position: fixed;
         z-index: 40;
@@ -882,12 +938,22 @@
         transition: transform 0.2s ease;
         box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
       }
-      .sidebar.open { transform: translateX(0); }
-      .mobile-menu-btn { display: inline-flex; }
-      .starter-grid { grid-template-columns: 1fr; }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .mobile-menu-btn {
+        display: inline-flex;
+      }
+
+      .starter-grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
+
 <body>
   <div class="app-shell">
     <!-- Sidebar -->
@@ -1024,21 +1090,29 @@
               live SSE streaming, citations, and instant document/image upload.
             </p>
             <div class="starter-grid">
-              <button class="starter-chip" data-q="What is the Enterprise tier monthly price, uptime SLA, and maximum document limit?">
+              <button class="starter-chip"
+                data-q="What is the Enterprise tier monthly price, uptime SLA, and maximum document limit?">
                 <div class="starter-tag">Finance &amp; Pricing Table</div>
-                <div class="starter-q">What is the Enterprise tier monthly price, uptime SLA, and maximum document limit?</div>
+                <div class="starter-q">What is the Enterprise tier monthly price, uptime SLA, and maximum document
+                  limit?</div>
               </button>
-              <button class="starter-chip" data-q="How many days of paid time off (PTO) do employees receive and what is the carryover policy?">
+              <button class="starter-chip"
+                data-q="How many days of paid time off (PTO) do employees receive and what is the carryover policy?">
                 <div class="starter-tag">HR Policy</div>
-                <div class="starter-q">How many days of paid time off (PTO) do employees receive and what is the carryover policy?</div>
+                <div class="starter-q">How many days of paid time off (PTO) do employees receive and what is the
+                  carryover policy?</div>
               </button>
-              <button class="starter-chip" data-q="Summarize the RAG platform retrieval pipeline architecture and reranking step.">
+              <button class="starter-chip"
+                data-q="Summarize the RAG platform retrieval pipeline architecture and reranking step.">
                 <div class="starter-tag">Engineering Architecture</div>
-                <div class="starter-q">Summarize the RAG platform retrieval pipeline architecture and reranking step.</div>
+                <div class="starter-q">Summarize the RAG platform retrieval pipeline architecture and reranking step.
+                </div>
               </button>
-              <button class="starter-chip" data-q="What uptime guarantee and support response time are shown on the SLA banner image?">
+              <button class="starter-chip"
+                data-q="What uptime guarantee and support response time are shown on the SLA banner image?">
                 <div class="starter-tag">Vision LLM Image</div>
-                <div class="starter-q">What uptime guarantee and support response time are shown on the SLA banner image?</div>
+                <div class="starter-q">What uptime guarantee and support response time are shown on the SLA banner
+                  image?</div>
               </button>
             </div>
           </div>
@@ -1752,4 +1826,5 @@
     })();
   </script>
 </body>
+
 </html>
