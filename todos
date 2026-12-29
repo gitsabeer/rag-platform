@@ -1,6 +1,6 @@
 
 embedding_client - hybrid_retriever.py
-    if llm gateway used as embedding client then Use a fast cache like Redis
+    if llm gateway used as embedding client then Use a fast cache like Redis - Done
 
 
 enrich_metadata method need to implement propertly
