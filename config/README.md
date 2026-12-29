@@ -103,8 +103,11 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 
 | Field | Env Variable | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `metrics_store_backend` | `METRICS_STORE_BACKEND` | `"sqlite"` | Persistence backend for `MetricsStore` (`"sqlite"` or `"logger"`). |
+| `metrics_store_backend` | `METRICS_STORE_BACKEND` | `"sqlite"` | Persistence backend for `MetricsStore` (`"sqlite"`, `"postgres"`, or `"logger"`). |
 | `metrics_db_path` | `METRICS_DB_PATH` | `"logs/metrics.db"` | File path for the `SQLiteMetricsStore` database. |
+| `database_url` | `DATABASE_URL` | `""` | PostgreSQL connection string (e.g. `postgresql://rag:rag@localhost:5432/rag_metrics`) used when `METRICS_STORE_BACKEND=postgres`. |
+| `postgres_pool_min_size` | `POSTGRES_POOL_MIN_SIZE` | `1` | Minimum connections in `PostgresMetricsStore` pool. |
+| `postgres_pool_max_size` | `POSTGRES_POOL_MAX_SIZE` | `10` | Maximum connections in `PostgresMetricsStore` pool. |
 
 ---
 

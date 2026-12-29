@@ -3,7 +3,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends
 
 from app.core.auth import get_auth_context
 from config.settings import global_config
-from evaluation.metrics_store import LoggerMetricsStore, MetricsStore, SQLiteMetricsStore
+from evaluation.metrics_store import MetricsStore, build_metrics_store
 from schemas.api import AuthContext, FeedbackRequest
 from shared.security import redact_pii
 
@@ -12,9 +12,7 @@ feedback_router = APIRouter()
 
 @lru_cache(maxsize=1)
 def get_metrics_store() -> MetricsStore:
-    if global_config.metrics_store_backend.lower() == "sqlite":
-        return SQLiteMetricsStore(db_path=global_config.metrics_db_path)
-    return LoggerMetricsStore()
+    return build_metrics_store()
 
 
 @feedback_router.post("/feedback")

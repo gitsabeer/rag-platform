@@ -80,8 +80,11 @@ class GlobalConfig(BaseSettings):
     max_query_length: int = 4000
 
     # Metrics & Observability
-    metrics_store_backend: str = "sqlite"  # options: "sqlite", "logger"
+    metrics_store_backend: str = "sqlite"  # options: "sqlite", "postgres", "logger"
     metrics_db_path: str = "logs/metrics.db"
+    database_url: str = ""  # e.g. postgresql://rag:rag@localhost:5432/rag_metrics
+    postgres_pool_min_size: int = 1
+    postgres_pool_max_size: int = 10
     # local_embedding_model is already defined above
 
     @property

@@ -20,7 +20,7 @@ flowchart TD
     subgraph Storage["Search &amp; Persistence"]
         VectorDB[("Vector + BM25 Index<br/>(OpenSearch / Weaviate)")]
         MetaDB[("Metadata Index<br/>(OpenSearch)")]
-        MetricsDB[("Telemetry &amp; Feedback Store<br/>(SQLite)")]
+        MetricsDB[("Telemetry &amp; Feedback Store<br/>(PostgreSQL / SQLite)")]
     end
 
     Indexers --> VectorDB
@@ -101,10 +101,10 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### 2. Start OpenSearch & Self-Hosted Redis (Valkey) Locally
+### 2. Start OpenSearch, Self-Hosted Redis (Valkey) & PostgreSQL Locally
 
 ```bash
-docker compose up -d opensearch redis
+docker compose up -d opensearch redis postgres
 # Optional OpenSearch Dashboards on http://localhost:5601:
 # docker compose --profile dashboards up -d
 ```
@@ -171,4 +171,4 @@ python -m evaluation.ragas_runner logs/eval_dataset.jsonl --output logs/eval_rep
 
 - **Ingestion:** Kafka/Service Bus consumer hook for `watch_changes.py` and CLI source routing for S3/Confluence/Notion.
 - **Retrieval:** Retrieval confidence gating in `rag_graph` and optional semantic result caching.
-- **Scale & Infra:** PostgreSQL `MetricsStore` adapter and Terraform modules in `infra/terraform/`.
+- **Cloud IaC:** Terraform modules in `infra/terraform/` for AWS/GCP/Azure deployment.

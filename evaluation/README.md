@@ -8,8 +8,8 @@ The `evaluation` module implements the online/offline quality feedback loop: per
 
 ```text
 evaluation/
-├── metrics_store.py    # MetricsStore protocol, SQLiteMetricsStore (durable), & LoggerMetricsStore
-├── dataset_builder.py  # Exports PII-redacted JSONL evaluation datasets from SQLiteMetricsStore
+├── metrics_store.py    # MetricsStore protocol, PostgresMetricsStore, SQLiteMetricsStore, & LoggerMetricsStore
+├── dataset_builder.py  # Exports PII-redacted JSONL evaluation datasets from SQLite or PostgreSQL
 └── ragas_runner.py     # Offline RAG evaluation runner (faithfulness, answer relevance, context coverage)
 ```
 
@@ -19,18 +19,23 @@ evaluation/
 
 ### `metrics_store.py` (Implemented)
 
-Defines the persistence contract injected via `app/api/routes_feedback.py`:
+Defines the persistence contract injected via `app/api/routes_feedback.py` (`build_metrics_store()`):
 
-- **`MetricsStore(Protocol)`** — `log_request(entry)` and `update_feedback(request_id, feedback, notes)`.
-- **`SQLiteMetricsStore`** *(default)* — Persists `RAGLogEntry` records and feedback updates to `global_config.metrics_db_path` (`logs/metrics.db`) with `list_entries(limit, tenant_id, only_with_feedback)`.
+- **`MetricsStore(Protocol)`** — `log_request(entry)`, `update_feedback(request_id, feedback, notes)`, and `health_check()` (wired into `GET /ready`).
+- **`PostgresMetricsStore`** *(production multi-replica)* — Uses `psycopg_pool.ConnectionPool`, `TIMESTAMPTZ`, `JSONB` columns, `(tenant_id, timestamp DESC)` indexes, idempotent `ON CONFLICT` upserts, and `list_entries(...)`. Enabled with `METRICS_STORE_BACKEND=postgres` and `DATABASE_URL`.
+- **`SQLiteMetricsStore`** *(default local)* — Persists `RAGLogEntry` records and feedback updates to `global_config.metrics_db_path` (`logs/metrics.db`) with `list_entries(limit, tenant_id, only_with_feedback)`.
 - **`LoggerMetricsStore`** — Lightweight logger backend (`METRICS_STORE_BACKEND=logger`).
 
 ### `dataset_builder.py` (Implemented)
 
-Exports persisted telemetry logs into PII-redacted JSONL evaluation sets:
+Exports persisted telemetry logs (from either SQLite or PostgreSQL) into PII-redacted JSONL evaluation sets:
 
 ```bash
+# From SQLite (default)
 python -m evaluation.dataset_builder --output logs/eval_dataset.jsonl --only_with_feedback
+
+# From PostgreSQL
+python -m evaluation.dataset_builder --backend postgres --database_url postgresql://rag:rag@localhost:5432/rag_metrics --output logs/eval_dataset.jsonl
 ```
 
 ### `ragas_runner.py` (Implemented)
@@ -59,5 +64,4 @@ store.update_feedback(request_id=entry.request_id, feedback=1, notes="Accurate a
 
 ## Planned Next Steps
 
-- Add distributed warehouse `MetricsStore` adapters (PostgreSQL / ClickHouse / OpenSearch) for multi-replica deployments.
 - Integrate `ragas_runner.py` with full LLM-as-judge RAGAS metrics and CI/CD regression gates.

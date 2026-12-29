@@ -1,16 +1,20 @@
 """
-Build offline evaluation datasets (JSONL) from persisted production telemetry logs.
+Build offline evaluation datasets (JSONL) from persisted production telemetry logs
+(supports both SQLiteMetricsStore and PostgresMetricsStore).
 """
 
 import argparse
-import json
 from pathlib import Path
 from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
 from config.settings import global_config
-from evaluation.metrics_store import SQLiteMetricsStore
+from evaluation.metrics_store import (
+    PostgresMetricsStore,
+    QueryableMetricsStore,
+    SQLiteMetricsStore,
+)
 from shared.security import redact_pii
 
 
@@ -25,7 +29,7 @@ class EvalSample(BaseModel):
 
 
 def build_eval_dataset(
-    store: SQLiteMetricsStore,
+    store: QueryableMetricsStore,
     output_path: str | Path,
     tenant_id: Optional[str] = None,
     only_with_feedback: bool = False,
@@ -74,22 +78,37 @@ def build_eval_dataset(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Export RAG telemetry to JSONL eval dataset.")
+    parser.add_argument(
+        "--backend",
+        default=global_config.metrics_store_backend,
+        choices=["sqlite", "postgres"],
+        help="Metrics store backend to export from.",
+    )
     parser.add_argument("--db_path", default=global_config.metrics_db_path, help="SQLite metrics DB path.")
+    parser.add_argument("--database_url", default=global_config.database_url, help="PostgreSQL connection URL.")
     parser.add_argument("--output", default="logs/eval_dataset.jsonl", help="Output JSONL path.")
     parser.add_argument("--tenant_id", default=None, help="Filter by tenant_id.")
     parser.add_argument("--only_with_feedback", action="store_true", help="Only export rated entries.")
     parser.add_argument("--limit", type=int, default=500, help="Max entries to export.")
     args = parser.parse_args()
 
-    store = SQLiteMetricsStore(db_path=args.db_path)
-    samples = build_eval_dataset(
-        store=store,
-        output_path=args.output,
-        tenant_id=args.tenant_id,
-        only_with_feedback=args.only_with_feedback,
-        limit=args.limit,
-    )
-    print(f"Exported {len(samples)} evaluation samples to {args.output}")
+    if args.backend == "postgres":
+        store: QueryableMetricsStore = PostgresMetricsStore(database_url=args.database_url)
+    else:
+        store = SQLiteMetricsStore(db_path=args.db_path)
+
+    try:
+        samples = build_eval_dataset(
+            store=store,
+            output_path=args.output,
+            tenant_id=args.tenant_id,
+            only_with_feedback=args.only_with_feedback,
+            limit=args.limit,
+        )
+        print(f"Exported {len(samples)} evaluation samples to {args.output}")
+    finally:
+        if hasattr(store, "close"):
+            store.close()
 
 
 if __name__ == "__main__":

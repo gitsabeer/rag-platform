@@ -29,6 +29,13 @@ async def lifespan(_app: FastAPI):
     logger.info("RAG Platform API starting up...")
     yield
     logger.info("RAG Platform API shutting down...")
+    try:
+        if get_metrics_store.cache_info().currsize > 0:
+            store = get_metrics_store()
+            if hasattr(store, "close"):
+                store.close()
+    except Exception as exc:
+        logger.warning(f"Error closing metrics store on shutdown: {exc}")
 
 
 app = FastAPI(title="RAG Platform API", lifespan=lifespan)
@@ -45,15 +52,23 @@ async def health_check():
 @app.get("/ready")
 async def readiness_check():
     """
-    Readiness probe verifying the RAG graph dependency can be resolved.
+    Readiness probe verifying the RAG graph and metrics store dependencies are ready.
     """
     try:
-        provider = app.dependency_overrides.get(get_rag_graph, get_rag_graph)
-        await run_in_threadpool(provider)
+        graph_provider = app.dependency_overrides.get(get_rag_graph, get_rag_graph)
+        await run_in_threadpool(graph_provider)
+
+        store_provider = app.dependency_overrides.get(get_metrics_store, get_metrics_store)
+        store = await run_in_threadpool(store_provider)
+        if hasattr(store, "health_check"):
+            healthy = await run_in_threadpool(store.health_check)
+            if not healthy:
+                raise RuntimeError("MetricsStore health check returned False.")
+
         return {"status": "ready"}
     except Exception as exc:
         logger.warning(f"Readiness check failed: {exc}")
-        raise ServiceUnavailableError("RAG graph dependencies are not ready.")
+        raise ServiceUnavailableError("RAG platform dependencies are not ready.")
 
 
 @app.post("/chat", response_model=APIChatResponse)
