@@ -37,4 +37,6 @@ Thumbs.db
 .vscode/
 
 todos
-run
+run.md
+test_*.py
+temp_*.py
