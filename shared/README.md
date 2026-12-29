@@ -28,10 +28,9 @@ Provides automatic, non-intrusive telemetry capture for LangChain/LangGraph exec
   - `StageLatency(stage_name, duration_ms)` — Tracks per-stage execution timing.
   - `ModelUsage(stage, model_name)` — Records which LLM models were invoked per stage.
   - `RAGLogEntry` — Full request record (`request_id`, `tenant_id`, `user_id`, `timestamp`, `query`, `retrieved_chunks`, `final_answer`, `latencies`, `models_used`, `user_feedback`, `feedback_notes`).
-- **`RAGTelemetryHandler(BaseCallbackHandler)`** — Passed via `config={"callbacks": [handler]}` to `rag_graph.ainvoke(...)`:
-  - `on_chain_start` / `on_chain_end` — Measures overall chain latency and extracts `query` / `final_answer`.
-  - `on_llm_start` / `on_llm_end` — Measures LLM generation latency and extracts `model_name`.
-  - `on_retriever_start` / `on_retriever_end` — Measures retrieval latency and records retrieved chunks (`page_content`, `metadata`).
+- **`RAGTelemetryHandler(BaseCallbackHandler)`** — Passed via `config={"callbacks": [handler]}` to graph execution and explicitly populated by `app/main.py`:
+  - `record_stage(stage_name, duration_ms)` / `record_model(stage, model_name)` — Records explicit stage latencies (`total_request`, `retrieval`, `llm_generation`) and models used from custom non-LangChain clients.
+  - `on_chain_start` / `on_chain_end`, `on_llm_start` / `on_llm_end`, `on_retriever_start` / `on_retriever_end` — LangChain callback hooks.
 
 ### 2. Structured Logging (`logger_util.py`)
 
@@ -39,8 +38,14 @@ Provides `get_logger(name: str)` and `@log_timing(logger, label="operation")`:
 
 - **Console Handler (`INFO+`):** Human-readable colored output via `ColorFormatter` (uses `colorama` when installed).
 - **Rotating Plain-Text File (`DEBUG+`):** Writes to `logs/app.log` (5 MB max size, 5 backups).
-- **Rotating Structured JSON File (`INFO+`):** Writes JSON lines (`timestamp`, `level`, `logger`, `message`, `module`, `line`) via `JsonFormatter` to `logs/app.json` (5 MB max size, 5 backups).
+- **Rotating Structured JSON File (`INFO+`):** Writes timezone-aware UTC JSON lines (`timestamp`, `level`, `logger`, `message`, `module`, `line`) via `JsonFormatter` to `logs/app.json` (5 MB max size, 5 backups).
 - **`log_timing` Decorator:** Logs execution duration in seconds for wrapped synchronous functions.
+
+### 3. Security & PII Redaction (`security.py`)
+
+- `redact_pii(text)` — Masks emails, phone numbers, US SSNs, card numbers, Bearer tokens, and OpenAI/Google API keys.
+- `redact_structure(data)` — Recursively redacts strings inside nested dicts/lists (used before persisting `RAGLogEntry` to `MetricsStore`).
+- `constant_time_equals(a, b)` — Constant-time `hmac.compare_digest` secret verification used by `app/core/auth.py`.
 
 ---
 
@@ -68,5 +73,5 @@ entry = handler.log_entry
 
 ## Planned Next Steps
 
-- Populate `security.py` with PII-safe log redaction and chunk-level audit logging.
+- Add chunk-level access audit logging helpers to `security.py`.
 - Consolidate shared enums, constants, and type aliases into `constants.py` and `types.py`.

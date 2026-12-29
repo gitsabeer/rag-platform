@@ -1,6 +1,6 @@
 # `ingestion` — Document Ingestion & Indexing Pipeline
 
-The `ingestion` module implements the end-to-end offline (and planned incremental/streaming) pipeline that loads raw documents from external sources, parses them into clean text, splits them into semantic chunks, enriches them with metadata and LLM-generated summaries, and indexes them into vector, BM25, and metadata stores.
+The `ingestion` module implements the end-to-end batch, reindex, and incremental document pipeline: loading raw documents/images, parsing them into clean text (including Vision LLM extraction), splitting into idempotent semantic chunks with page metadata, enriching with metadata and LLM summaries, and indexing into vector, BM25, and metadata stores.
 
 ---
 
@@ -8,8 +8,8 @@ The `ingestion` module implements the end-to-end offline (and planned incrementa
 
 ```mermaid
 flowchart LR
-    A["Connectors<br/>(RawDocument)"] --> B["Parsers<br/>(ParsedDocument)"]
-    B --> C["Chunking<br/>(Chunk[])"]
+    A["Connectors<br/>(RawDocument)"] --> B["Parsers<br/>(PDF + Vision Fallback, HTML,<br/>DOCX, MD, TXT, Image)"]
+    B --> C["Semantic Chunker<br/>(UUIDv5 + Page Metadata)"]
     C --> D["Enrichment<br/>(Metadata + Summary)"]
     D --> E1["Vector Indexer"]
     D --> E2["BM25 Indexer"]
@@ -24,7 +24,7 @@ flowchart LR
 
 | File | Status | Description |
 | :--- | :--- | :--- |
-| `filesystem.py` | Implemented | Provides `load_from_directory(root, source, tenant_id)` (streams `.pdf`, `.docx`, `.md`/`.markdown`, `.txt`, `.html`/`.htm`, and image files as `RawDocument`) and `FilesystemConnector` (scans all files with SHA-256 `doc_id` and MIME metadata). |
+| `filesystem.py` | Implemented | Provides `load_from_directory(root, source, tenant_id)` (streams `.pdf`, `.docx`, `.md`/`.markdown`, `.txt`, `.html`/`.htm`, and image files with MIME metadata) and `FilesystemConnector` (SHA-256 `doc_id` scanning). |
 | `s3.py` | Placeholder | Planned AWS S3 / object storage connector. |
 | `notion.py` | Placeholder | Planned Notion workspace connector. |
 | `confluence.py` | Placeholder | Planned Atlassian Confluence connector. |
@@ -33,72 +33,74 @@ flowchart LR
 
 | File | Status | Description |
 | :--- | :--- | :--- |
-| `dispatcher.py` | Implemented | `parse_document(doc)` dispatches by file extension (`doc.metadata["ext"]`) to the format-specific parser, falling back to UTF-8 plain text decoding. |
-| `pdf_parser.py` | Implemented | `parse_pdf(doc)` extracts per-page text via `pypdf.PdfReader` (with safe fallback if `pypdf` is unavailable). |
-| `docx_parser.py` | Implemented | `parse_docx(doc)` extracts paragraph text from Word documents via `python-docx`. |
+| `dispatcher.py` | Implemented | `parse_document(doc, llm_gateway=None)` dispatches by `doc.metadata["ext"]` to the format-specific parser, passing `llm_gateway` to `parse_pdf` and `parse_image`. |
+| `pdf_parser.py` | Implemented | `parse_pdf(doc, llm_gateway=None)` extracts per-page text with `[Page N]` markers via `pypdf.PdfReader`, tracks `page_count`, and falls back to `parse_image()` for scanned/image-only pages when `llm_gateway` is supplied. |
+| `docx_parser.py` | Implemented | `parse_docx(doc)` extracts paragraph text from `.docx` documents via `python-docx`. |
 | `markdown_parser.py` | Implemented | `parse_markdown(doc)` decodes `.md` / `.markdown` content into `ParsedDocument`. |
-| `html_parser.py` | Implemented | `parse_html(doc)` decodes `.html` / `.htm` content into `ParsedDocument`. |
+| `html_parser.py` | Implemented | `parse_html(doc)` strips `<script>`, `<style>`, `<noscript>`, `<svg>`, and HTML tags via stdlib `HTMLParser`, unescapes entities, and extracts `<title>` into metadata. |
 | `text_parser.py` | Implemented | `parse_text(doc)` decodes plain `.txt` files into `ParsedDocument`. |
-| `image_parser.py` | Implemented | `parse_image(doc, llm_gateway)` uses a Vision LLM via `LLMGateway.analyze_image()` and the `image_extract` prompt to transcribe text, Markdown tables, and diagram/chart descriptions from `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.bmp`, and `.tiff` files. |
+| `image_parser.py` | Implemented | `parse_image(doc, llm_gateway)` uses a Vision LLM via `LLMGateway.analyze_image()` and the `image_extract` prompt to transcribe text, Markdown tables, and chart/diagram descriptions from `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.bmp`, and `.tiff` files (with `max_image_size_mb` guardrails). |
 
 ### 3. `chunking/` — Text Splitting
 
 | File | Status | Description |
 | :--- | :--- | :--- |
-| `semantic_chunker.py` | Implemented | Provides two chunking paths: `semantic_chunk(doc, max_chars=1200, overlap_chars=200)` (paragraph-based chunking with UUIDs and order metadata) and `SemanticChunker` (sentence-based splitting up to `max_tokens=512` with `SentenceTransformer` embeddings). |
+| `semantic_chunker.py` | Implemented | `semantic_chunk(doc, max_chars=1200, overlap_chars=200)` performs paragraph-based chunking with deterministic RFC 4122 `uuid5` IDs (`tenant_id:doc_id:version:order` for idempotent re-ingestion) and propagates `[Page N]` page numbers into chunk metadata. Also defines a lazy `SemanticChunker` class. |
 | `table_handler.py` | Placeholder | Planned structured table extraction and preservation. |
 
 ### 4. `enrichment/` — Metadata & Summarization
 
 | File | Status | Description |
 | :--- | :--- | :--- |
-| `metadata_enricher.py` | Partial | `enrich_metadata(chunk, extra)` attaches extra metadata and derives `doc_type` (`"markdown"`, `"pdf"`, `"text"`). |
+| `metadata_enricher.py` | Implemented | `enrich_metadata(chunk, extra)` attaches extra metadata and derives `doc_type` (`"markdown"`, `"pdf"`, `"image"`, `"text"`). |
 | `summarizer.py` | Implemented | Uses `LLMGateway` and the `summary_enrich` prompt from `rag_graph.prompts` via `add_summaries(chunks, llm_gateway)`, `summarize_chunk(chunk, llm)`, and `summarize_document(doc, llm)`. |
 
 ### 5. `indexing/` — Storage Writers
 
 | File | Status | Description |
 | :--- | :--- | :--- |
-| `vector_indexer.py` | Implemented | `index_vectors(chunks, embedding_client, vector_client, batch_size=32)` embeds chunk batches and upserts vectors + ACL/tenant metadata into `VectorClient`. Also includes a threaded `VectorIndexer` class. |
-| `bm25_indexer.py` | Implemented | `index_bm25(chunks, bm25_client)` indexes text and metadata via `BM25Client`. Also includes an in-memory `BM25Indexer` helper (`BM25Okapi`). |
-| `metadata_indexer.py` | Implemented | `index_metadata(chunks, metadata_client, batch_size=100)` bulk-indexes chunk metadata (`id`, `doc_id`, `tenant_id`, `visible_to`, `visibility`, `order`, `version`) into a dedicated metadata index for fast document discovery. |
+| `vector_indexer.py` | Implemented | `index_vectors(chunks, embedding_client, vector_client, batch_size=32)` embeds chunk batches (supporting both `LLMGateway` and direct `EmbeddingClient`) and upserts vectors + ACL/tenant metadata into `VectorClient`. |
+| `bm25_indexer.py` | Implemented | `index_bm25(chunks, bm25_client)` indexes text and full ACL/tenant metadata via `BM25Client`. |
+| `metadata_indexer.py` | Implemented | `index_metadata(chunks, metadata_client, batch_size=100)` bulk-indexes chunk metadata (`id`, `doc_id`, `tenant_id`, `visible_to`, `visibility`, `order`, `version`) into a dedicated metadata index. |
 
 ### 6. `jobs/` — Execution Entrypoints
 
 | File | Status | Description |
 | :--- | :--- | :--- |
-| `batch_ingest.py` | Implemented | CLI entrypoint (`run_batch_ingest` + `main`) that runs the full pipeline: load → parse → chunk → enrich → summarize → vector/BM25/metadata index. Automatically skips redundant BM25 indexing when `vector_provider == bm25_provider`. |
-| `reindex.py` | Stub | Planned job to rebuild indices for a specific source or tenant. |
-| `watch_changes.py` | Stub | Planned message-bus consumer (Kafka / Service Bus / PubSub) for incremental `document_changed` events. |
+| `batch_ingest.py` | Implemented | CLI (`run_batch_ingest` + `main`) running load → parse → chunk → enrich → optional summarize → vector/BM25/metadata index. Skips initializing BM25/metadata clients when skipped via flags. |
+| `reindex.py` | Implemented | Tenant reindex CLI with optional `--purge` (OpenSearch `delete_by_query` for `tenant_id`) before re-running `run_batch_ingest`. |
+| `watch_changes.py` | Implemented | Incremental ingestion via `DocumentChangeEvent`, `process_change_event(...)`, SHA-256 diffing (`scan_changed_files`), and polling `watch_directory(...)` (ready to connect to Kafka/Service Bus). |
 
 ---
 
-## Running Batch Ingestion
-
-From `rag-platform/`:
+## CLI Usage
 
 ```bash
+# Batch ingest
 python -m ingestion.jobs.batch_ingest ./path/to/documents \
   --vector_provider opensearch \
   --bm25_provider opensearch \
   --tenant_id default
+
+# Purge and reindex a tenant
+python -m ingestion.jobs.reindex ./path/to/documents --tenant_id default --purge
 ```
 
-### CLI Arguments
+### `batch_ingest.py` Arguments
 
 | Argument | Default | Description |
 | :--- | :--- | :--- |
-| `docs_root` *(positional)* | *(required)* | Root directory containing documents to ingest. |
+| `docs_root` *(positional)* | *(required)* | Root directory containing documents/images to ingest. |
 | `--vector_provider` | `global_config.vector_db_provider` | Vector DB backend (`opensearch` or `weaviate`). |
 | `--bm25_provider` | `global_config.bm25_db_provider` | BM25 backend (`opensearch` or `weaviate`). |
-| `--tenant_id` | `global_config.default_tenant_id` | Tenant identifier for multi-tenant routing/isolation. |
+| `--tenant_id` | `global_config.default_tenant_id` | Tenant identifier for multi-tenant isolation. |
 | `--skip_summary` | `False` | Skip LLM-based chunk summarization during enrichment. |
-| `--skip_bm25` | `False` | Skip dedicated BM25 indexing (also auto-skipped when `vector_provider == bm25_provider`). |
-| `--skip_metadata` | `False` | Skip dedicated metadata indexing. |
+| `--skip_bm25` | `False` | Skip dedicated BM25 indexing (auto-skipped when `vector_provider == bm25_provider`). |
+| `--skip_metadata` | `False` | Skip dedicated OpenSearch `rag_metadata` indexing. |
 
 ---
 
-## Known Notes & TODOs
+## Remaining TODOs
 
-- Complete HTML tag stripping in `html_parser.py` and rich metadata extraction (title, author, section headers, dates) in `metadata_enricher.py`.
-- Implement planned connectors (`s3.py`, `notion.py`, `confluence.py`), table extraction (`table_handler.py`), `reindex.py`, and incremental `watch_changes.py`.
+- Implement cloud connectors (`s3.py`, `notion.py`, `confluence.py`) and structured table extraction (`table_handler.py`).
+- Connect `watch_changes.py` `process_change_event()` to a Kafka / Service Bus consumer for distributed streaming ingestion.

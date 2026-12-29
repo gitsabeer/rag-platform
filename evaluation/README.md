@@ -43,14 +43,14 @@ python -m evaluation.ragas_runner logs/eval_dataset.jsonl --output logs/eval_rep
 
 ---
 
-## Usage (`MetricsStore`)
+## Usage (`SQLiteMetricsStore`)
 
 ```python
-from evaluation.metrics_store import LoggerMetricsStore
+from evaluation.metrics_store import SQLiteMetricsStore
 from shared.telemetry import RAGLogEntry
 
-store = LoggerMetricsStore()
-entry = RAGLogEntry(tenant_id="default", query="How does hybrid retrieval work?")
+store = SQLiteMetricsStore(db_path="logs/metrics.db")
+entry = RAGLogEntry(tenant_id="default", query="How does hybrid retrieval work?", final_answer="...")
 store.log_request(entry)
 store.update_feedback(request_id=entry.request_id, feedback=1, notes="Accurate answer")
 ```
@@ -59,6 +59,5 @@ store.update_feedback(request_id=entry.request_id, feedback=1, notes="Accurate a
 
 ## Planned Next Steps
 
-- Implement a durable `MetricsStore` backend (PostgreSQL, ClickHouse, or OpenSearch).
-- Implement `dataset_builder.py` to sample low-feedback and representative queries into JSONL/Parquet eval sets.
-- Implement `ragas_runner.py` with CI/CD quality gates and regression reporting.
+- Add distributed warehouse `MetricsStore` adapters (PostgreSQL / ClickHouse / OpenSearch) for multi-replica deployments.
+- Integrate `ragas_runner.py` with full LLM-as-judge RAGAS metrics and CI/CD regression gates.

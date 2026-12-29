@@ -1,6 +1,6 @@
 # `app` — API Gateway
 
-The `app` module provides the public HTTP interface for the RAG platform using **FastAPI**. It wires together the LLM Gateway, Hybrid Retriever, Prompt Registry, LangGraph orchestrator, and asynchronous request telemetry/feedback logging.
+The `app` module provides the public HTTP interface for the RAG platform using **FastAPI**. It wires together authentication, input/output guardrails, structured error handling, the LangGraph orchestrator (executed off the event loop via threadpool), stage latency/model telemetry, PII-safe logging, and asynchronous feedback persistence.
 
 ---
 
@@ -8,15 +8,15 @@ The `app` module provides the public HTTP interface for the RAG platform using *
 
 ```text
 app/
-├── main.py                  # FastAPI application entrypoint & dependency wiring
+├── main.py                  # FastAPI entrypoint, lifespan, /health, /ready, /chat, router mounting
 ├── api/
-│   ├── routes_rag.py        # Alternative APIRouter for /rag/query (not yet mounted)
-│   └── routes_feedback.py   # Planned feedback router (placeholder)
+│   ├── routes_rag.py        # Mounted APIRouter for /rag/query & lazy cached get_rag_graph()
+│   └── routes_feedback.py   # Mounted APIRouter for /feedback & get_metrics_store()
 └── core/
-    ├── auth.py              # Planned authentication / tenant context middleware (placeholder)
-    ├── config.py            # Planned API-specific settings (placeholder; see config/settings.py)
-    ├── errors.py            # Planned custom HTTP exception handlers (placeholder)
-    └── logging.py           # Planned FastAPI logging setup (placeholder; see shared/logger_util.py)
+    ├── auth.py              # API-key / Bearer verification & multi-tenant AuthContext extraction
+    ├── errors.py            # Custom RAGPlatformError classes & JSON exception handlers
+    ├── config.py            # Placeholder (global settings live in config/settings.py)
+    └── logging.py           # Placeholder (structured logging lives in shared/logger_util.py)
 ```
 
 ---
@@ -26,15 +26,19 @@ app/
 | Method | Path | Request Model | Response Model | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/health` | — | `{"status": "ok"}` | Liveness health check (`app/main.py`). |
-| `POST` | `/chat` | `APIChatRequest` | `APIChatResponse` | Invokes `rag_graph.ainvoke(...)` with tenant/user context (`X-Tenant-Id`, `X-User-Id`, `X-User-Groups` or body overrides), telemetry callback, and async `MetricsStore` logging (`app/main.py`). |
-| `POST` | `/rag/query` | `APIChatRequest` | Graph state dict | Mounted via `app/api/routes_rag.py` with `AuthContext` injection from `app/core/auth.py`. |
-| `POST` | `/feedback` | `FeedbackRequest` | JSON status object | Asynchronously records user feedback (`feedback` score and optional `notes`) for a prior `request_id` (`app/main.py`). |
+| `GET` | `/ready` | — | `{"status": "ready"}` | Readiness probe verifying `get_rag_graph()` resolves (`503` on failure). |
+| `POST` | `/chat` | `APIChatRequest` | `APIChatResponse` | Validates input via `guardrails`, offloads `graph.invoke(...)` via `run_in_threadpool`, records `total_request`/stage latencies and models used, redacts PII before persisting to `MetricsStore` (`SQLiteMetricsStore` by default). |
+| `POST` | `/rag/query` | `APIChatRequest` | Graph state dict | Mounted via `app/api/routes_rag.py` with `AuthContext`, guardrails, and threadpool execution. |
+| `POST` | `/feedback` | `FeedbackRequest` | JSON status object | Mounted via `app/api/routes_feedback.py`; PII-redacts notes and updates `MetricsStore` asynchronously. |
 
 ---
 
-## Dependency Initialization
+## Security, Error Handling & Dependency Injection
 
-`get_rag_graph()` in `app/api/routes_rag.py` lazily initializes and caches (via `@lru_cache`) the configured `LLMGateway`, `HybridRetriever`, `PromptRegistry`, and compiled LangGraph workflow on first request—allowing clean startup and FastAPI `dependency_overrides` in tests.
+- **Authentication (`app/core/auth.py`):** Extracts `X-Tenant-Id`, `X-User-Id`, and `X-User-Groups`. When `REQUIRE_AUTH=true`, enforces constant-time verification of `X-API-Key` or `Authorization: Bearer <key>` against `API_KEY` and requires `X-Tenant-Id`.
+- **Guardrails (`guardrails/checks.py`):** Blocks blank, oversized, or prompt-injection queries (`400 guardrail_violation`) and sanitizes generated outputs.
+- **Structured Errors (`app/core/errors.py`):** Returns consistent `{"error": "...", "detail": "..."}` JSON payloads for `400`, `401`, `503`, and unhandled `500` errors without leaking tracebacks.
+- **Lazy Initialization:** `get_rag_graph()` (`app/api/routes_rag.py`) and `get_metrics_store()` (`app/api/routes_feedback.py`) use `@lru_cache`, enabling fast startup and clean `app.dependency_overrides` in `pytest`.
 
 ---
 
@@ -50,5 +54,5 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 ## Remaining TODOs
 
-- Replace header-based default auth in `app/core/auth.py` with JWT/OIDC token verification in production.
-- Implement `app/core/errors.py`, `app/core/logging.py`, and `app/api/routes_feedback.py`.
+- Replace shared `API_KEY` verification in `app/core/auth.py` with JWT/OIDC token verification for multi-user enterprise deployments.
+- Add per-tenant rate limiting and CORS middleware configuration.

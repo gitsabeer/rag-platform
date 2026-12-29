@@ -62,8 +62,8 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 
 | Field | Env Variable | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `default_chat_provider` | `DEFAULT_CHAT_PROVIDER` | `"gemini"` | Default chat provider (`"openai"`, `"gemini"`, or `"local"`). |
-| `default_embedding_provider` | `DEFAULT_EMBEDDING_PROVIDER` | `"local"` | Default embedding provider (`"openai"`, `"gemini"`, or `"local"`). |
+| `default_chat_provider` | `DEFAULT_CHAT_PROVIDER` | `"gemini"` | Default chat provider (`"openai"`, `"azure"`, `"gemini"`, or `"local"`). |
+| `default_embedding_provider` | `DEFAULT_EMBEDDING_PROVIDER` | `"local"` | Default embedding provider (`"openai"`, `"azure"`, `"gemini"`, or `"local"`). |
 | `vision_provider` | `VISION_PROVIDER` | `None` | Vision LLM provider override for `image_parser` (falls back to `default_chat_provider`). |
 | `max_retries` | `MAX_RETRIES` | `2` | Maximum fallback retrieval retries in the LangGraph workflow. |
 | `openai_api_key` | `OPENAI_API_KEY` | `""` | OpenAI API key. |
@@ -80,6 +80,13 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 | `enable_guardrails` | `ENABLE_GUARDRAILS` | `True` | Enable input validation (prompt-injection/length) and output sanitization. |
 | `enable_pii_redaction` | `ENABLE_PII_REDACTION` | `True` | Redact PII/tokens from telemetry logs and feedback notes before persistence. |
 | `max_query_length` | `MAX_QUERY_LENGTH` | `4000` | Maximum permitted user query character length. |
+
+### Metrics & Observability
+
+| Field | Env Variable | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `metrics_store_backend` | `METRICS_STORE_BACKEND` | `"sqlite"` | Persistence backend for `MetricsStore` (`"sqlite"` or `"logger"`). |
+| `metrics_db_path` | `METRICS_DB_PATH` | `"logs/metrics.db"` | File path for the `SQLiteMetricsStore` database. |
 
 ---
 
