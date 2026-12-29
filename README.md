@@ -101,10 +101,10 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-### 2. Start OpenSearch Locally
+### 2. Start OpenSearch & Self-Hosted Redis (Valkey) Locally
 
 ```bash
-docker compose up -d opensearch
+docker compose up -d opensearch redis
 # Optional OpenSearch Dashboards on http://localhost:5601:
 # docker compose --profile dashboards up -d
 ```
@@ -170,5 +170,5 @@ python -m evaluation.ragas_runner logs/eval_dataset.jsonl --output logs/eval_rep
 ## Remaining Roadmap
 
 - **Ingestion:** Kafka/Service Bus consumer hook for `watch_changes.py` and CLI source routing for S3/Confluence/Notion.
-- **Retrieval & Caching:** Redis embedding/query cache and retrieval confidence gating in `rag_graph`.
-- **Auth & Infra:** JWT/OIDC middleware in `app/core/auth.py`, PostgreSQL/ClickHouse warehouse `MetricsStore`, and Terraform modules in `infra/terraform/`.
+- **Retrieval:** Retrieval confidence gating in `rag_graph` and optional semantic result caching.
+- **Scale & Infra:** PostgreSQL `MetricsStore` adapter and Terraform modules in `infra/terraform/`.

@@ -29,6 +29,12 @@ class GlobalConfig(BaseSettings):
     local_embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dimension: int | None = None
     reranker_model: str = "bge-reranker-base"
+
+    # Embedding Cache (Self-hosted Redis/Valkey or in-memory LRU+TTL)
+    embedding_cache_backend: str = "redis"  # options: "redis", "memory", "none"
+    redis_url: str = "redis://localhost:6379/0"
+    embedding_cache_ttl_seconds: int = 3600
+    embedding_cache_max_entries: int = 2048
     
     # LLM Configuration
     default_chat_provider: str = "gemini"
@@ -51,8 +57,24 @@ class GlobalConfig(BaseSettings):
     max_image_size_mb: int = 20
 
     # Security & Guardrails
-    require_auth: bool = False
+    auth_mode: str = "none"  # options: "none", "api_key", "jwt"
+    require_auth: bool = False  # legacy shorthand: when True and auth_mode=="none", behaves as "api_key"
     api_key: str = ""
+
+    # JWT / OIDC Verification (used when auth_mode == "jwt")
+    jwt_jwks_url: str = ""
+    jwt_public_key: str = ""
+    jwt_secret_key: str = ""
+    jwt_algorithms: list[str] = ["RS256", "ES256"]
+    jwt_issuer: str = ""
+    jwt_audience: str = ""
+    jwt_jwks_cache_ttl_seconds: int = 300
+    jwt_leeway_seconds: int = 10
+    jwt_user_claim: str = "sub"
+    jwt_tenant_claim: str = "tenant_id"
+    jwt_groups_claim: str = "groups"
+    jwt_require_tenant_claim: bool = True
+
     enable_guardrails: bool = True
     enable_pii_redaction: bool = True
     max_query_length: int = 4000

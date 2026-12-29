@@ -10,6 +10,8 @@ class AuthContext(BaseModel):
     user_id: str = "anonymous"
     tenant_id: str = "default"
     groups: List[str] = Field(default_factory=list)
+    auth_method: str = "none"  # "none" | "api_key" | "jwt"
+    claims: Dict[str, Any] = Field(default_factory=dict)
 
 
 class APIChatRequest(BaseModel):

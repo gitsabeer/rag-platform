@@ -71,9 +71,15 @@ async def chat_endpoint(
             raise GuardrailViolationError(check.reason or "Query rejected by guardrails.")
         query = check.sanitized_text
 
-    tenant_id = request.tenant_id or auth.tenant_id
-    user_id = request.user_id or auth.user_id
-    user_groups = request.user_groups or auth.groups
+    # In JWT mode, always enforce verified token claims (never let body override tenant/user/groups)
+    if auth.auth_method == "jwt":
+        tenant_id = auth.tenant_id
+        user_id = auth.user_id
+        user_groups = auth.groups
+    else:
+        tenant_id = request.tenant_id or auth.tenant_id
+        user_id = request.user_id or auth.user_id
+        user_groups = request.user_groups or auth.groups
 
     handler = RAGTelemetryHandler(tenant_id=tenant_id, user_id=user_id)
 

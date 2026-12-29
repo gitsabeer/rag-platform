@@ -57,6 +57,10 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 | `local_embedding_model` | `LOCAL_EMBEDDING_MODEL` | `"BAAI/bge-small-en-v1.5"` | HuggingFace/FastEmbed model ID for local embeddings. |
 | `embedding_dimension` | `EMBEDDING_DIMENSION` | `None` (auto-inferred) | Explicit vector dimension override; when `None`, `resolved_embedding_dimension` infers it from the active embedding model (e.g., `384` for `bge-small-en-v1.5`, `1536` for `text-embedding-3-small`). |
 | `reranker_model` | `RERANKER_MODEL` | `"bge-reranker-base"` | Cross-encoder reranker model identifier. |
+| `embedding_cache_backend` | `EMBEDDING_CACHE_BACKEND` | `"redis"` | Query embedding cache backend: `"redis"` (Valkey/Redis with automatic in-memory fallback), `"memory"`, or `"none"`. |
+| `redis_url` | `REDIS_URL` | `"redis://localhost:6379/0"` | Self-hosted Redis / Valkey connection URL. |
+| `embedding_cache_ttl_seconds` | `EMBEDDING_CACHE_TTL_SECONDS` | `3600` | TTL (seconds) for cached query embeddings. |
+| `embedding_cache_max_entries` | `EMBEDDING_CACHE_MAX_ENTRIES` | `2048` | Max entries for `InMemoryEmbeddingCache` LRU eviction. |
 
 ### LLM Providers & Orchestration
 
@@ -76,8 +80,21 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 | `local_chat_model` | `LOCAL_CHAT_MODEL` | `"llama3.1:latest"` | Default local Ollama chat model. |
 | `local_vision_model` | `LOCAL_VISION_MODEL` | `"llama3.2-vision"` | Default local Ollama vision model. |
 | `max_image_size_mb` | `MAX_IMAGE_SIZE_MB` | `20` | Maximum allowed image size (MB) for `image_parser`. |
-| `require_auth` | `REQUIRE_AUTH` | `False` | Require `X-API-Key` / `Authorization: Bearer` and `X-Tenant-Id` headers on API routes. |
-| `api_key` | `API_KEY` | `""` | Shared API key checked via constant-time comparison when `REQUIRE_AUTH=true`. |
+| `auth_mode` | `AUTH_MODE` | `"none"` | Authentication mode: `"none"`, `"api_key"`, or `"jwt"`. |
+| `require_auth` | `REQUIRE_AUTH` | `False` | Legacy shorthand: when `True` and `AUTH_MODE=none`, enforces `"api_key"` mode. |
+| `api_key` | `API_KEY` | `""` | Shared API key checked via constant-time comparison in `"api_key"` mode. |
+| `jwt_jwks_url` | `JWT_JWKS_URL` | `""` | OIDC JWKS URL (e.g. Auth0, Cognito, Entra ID, Keycloak) for `"jwt"` mode. |
+| `jwt_public_key` | `JWT_PUBLIC_KEY` | `""` | Optional static PEM public key for offline RS256/ES256 verification. |
+| `jwt_secret_key` | `JWT_SECRET_KEY` | `""` | Optional HS256/HS384/HS512 shared secret (only allowed with symmetric `JWT_ALGORITHMS`). |
+| `jwt_algorithms` | `JWT_ALGORITHMS` | `["RS256", "ES256"]` | Allowed JWT signing algorithms (`"none"` is always rejected). |
+| `jwt_issuer` | `JWT_ISSUER` | `""` | Expected `iss` claim (enforced when non-empty). |
+| `jwt_audience` | `JWT_AUDIENCE` | `""` | Expected `aud` claim (enforced when non-empty). |
+| `jwt_jwks_cache_ttl_seconds` | `JWT_JWKS_CACHE_TTL_SECONDS` | `300` | JWKS cache TTL in seconds. |
+| `jwt_leeway_seconds` | `JWT_LEEWAY_SECONDS` | `10` | Clock-skew leeway in seconds for `exp`. |
+| `jwt_user_claim` | `JWT_USER_CLAIM` | `"sub"` | Claim name/path for `user_id`. |
+| `jwt_tenant_claim` | `JWT_TENANT_CLAIM` | `"tenant_id"` | Claim name/path for `tenant_id` (supports exact namespaced keys and dot-paths). |
+| `jwt_groups_claim` | `JWT_GROUPS_CLAIM` | `"groups"` | Claim name/path for ACL groups (list or comma/space-delimited string). |
+| `jwt_require_tenant_claim` | `JWT_REQUIRE_TENANT_CLAIM` | `True` | Reject tokens missing the tenant claim when `True`. |
 | `enable_guardrails` | `ENABLE_GUARDRAILS` | `True` | Enable input validation (prompt-injection/length) and output sanitization. |
 | `enable_pii_redaction` | `ENABLE_PII_REDACTION` | `True` | Redact PII/tokens from telemetry logs and feedback notes before persistence. |
 | `max_query_length` | `MAX_QUERY_LENGTH` | `4000` | Maximum permitted user query character length. |

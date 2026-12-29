@@ -71,11 +71,20 @@ async def rag_query(
             raise GuardrailViolationError(check.reason or "Query rejected by guardrails.")
         query = check.sanitized_text
 
+    if auth.auth_method == "jwt":
+        user_id = auth.user_id
+        tenant_id = auth.tenant_id
+        user_groups = auth.groups
+    else:
+        user_id = request.user_id or auth.user_id
+        tenant_id = request.tenant_id or auth.tenant_id
+        user_groups = request.user_groups or auth.groups
+
     initial_state = {
         "query": query,
-        "user_id": request.user_id or auth.user_id,
-        "tenant_id": request.tenant_id or auth.tenant_id,
-        "user_groups": request.user_groups or auth.groups,
+        "user_id": user_id,
+        "tenant_id": tenant_id,
+        "user_groups": user_groups,
         "filters": request.filters or {},
         "top_k": request.top_k or global_config.default_top_k,
     }

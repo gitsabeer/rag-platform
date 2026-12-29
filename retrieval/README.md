@@ -10,7 +10,8 @@ The `retrieval` module handles online context retrieval: enforcing multi-tenant 
 retrieval/
 ├── base.py               # Abstract BaseRetrievalClient interface
 ├── factory.py            # Singleton RetrievalFactory managing backend clients
-├── hybrid_retriever.py   # HybridRetriever (concurrent vector + BM25 + RRF + rerank + confidence)
+├── hybrid_retriever.py   # HybridRetriever (cached query embed + concurrent vector/BM25 + RRF + rerank)
+├── cache.py              # Self-hosted Redis/Valkey + in-memory LRU/TTL query embedding cache
 ├── vector_client.py      # VectorClient facade delegating to BaseRetrievalClient
 ├── bm25_client.py        # BM25Client facade delegating to BaseRetrievalClient
 ├── opensearch_client.py  # OpenSearchClient (HNSW KNN vector + BM25 + object metadata + ACL DSL)
@@ -31,7 +32,7 @@ retrieval/
 Executes the multi-stage online retrieval pipeline for a `RetrieveRequest`:
 
 1. **ACL Filter Construction:** Calls `build_acl_filters(tenant_id, user_id, user_groups)` (defaulting `tenant_id` / `user_id` safely) and merges with caller filters.
-2. **Query Embedding:** Embeds `EmbeddingRequest(texts=[req.query])` via `LLMGateway.get_embedding_client()`.
+2. **Query Embedding & Cache (`cache.py`):** Looks up `(model_name, normalized_query)` in `RedisEmbeddingCache` (self-hosted Valkey/Redis, failing open on outage and falling back to `InMemoryEmbeddingCache` if unavailable) before calling `LLMGateway.get_embedding_client()`. Records `debug["embedding_cache"]` hit/backend status.
 3. **Concurrent Dual Search:** Executes `VectorClient.search` (`vector_k=20`) and `BM25Client.search` (`bm25_k=20`) in parallel using `ThreadPoolExecutor(max_workers=2)`.
 4. **Reciprocal Rank Fusion (`_merge_and_dedupe`):** Combines and deduplicates hits by `chunk_id` using scale-invariant RRF (`weight / (rrf_k + rank)`, default `rrf_k=60`) so unbounded BM25 scores cannot dominate cosine similarity scores.
 5. **Cross-Encoder Reranking (`_rerank`):** Sends candidates in a `RerankRequest` to `Reranker.rerank(...)` and selects the top `top_k` chunks.
@@ -73,4 +74,4 @@ Executes the multi-stage online retrieval pipeline for a `RetrieveRequest`:
 
 ## Remaining TODOs
 
-- Add Redis caching for query embeddings in `HybridRetriever`.
+- Add optional semantic query-result caching keyed by `(tenant_id, acl_hash, query_embedding)`.

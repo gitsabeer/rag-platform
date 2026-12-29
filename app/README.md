@@ -35,7 +35,10 @@ app/
 
 ## Security, Error Handling & Dependency Injection
 
-- **Authentication (`app/core/auth.py`):** Extracts `X-Tenant-Id`, `X-User-Id`, and `X-User-Groups`. When `REQUIRE_AUTH=true`, enforces constant-time verification of `X-API-Key` or `Authorization: Bearer <key>` against `API_KEY` and requires `X-Tenant-Id`.
+- **Authentication (`app/core/auth.py`):** Supports three modes via `AUTH_MODE`:
+  - `none` (default): extracts optional `X-Tenant-Id`, `X-User-Id`, `X-User-Groups` headers with `GlobalConfig` fallbacks.
+  - `api_key`: constant-time verification of `X-API-Key` / `Authorization: Bearer <key>` + required `X-Tenant-Id`.
+  - `jwt`: cryptographic **JWT / OIDC** verification via `PyJWT` (`JWTVerifier`) supporting JWKS endpoints (`JWT_JWKS_URL` with caching & key rotation), static PEM public keys (`JWT_PUBLIC_KEY`), or explicit HS256 secrets (`JWT_SECRET_KEY`). Extracts `user_id`, `tenant_id` (including namespaced/nested claims), and `groups` strictly from verified claims—untrusted headers and JSON body overrides are ignored to prevent tenant/ACL spoofing.
 - **Guardrails (`guardrails/checks.py`):** Blocks blank, oversized, or prompt-injection queries (`400 guardrail_violation`) and sanitizes generated outputs.
 - **Structured Errors (`app/core/errors.py`):** Returns consistent `{"error": "...", "detail": "..."}` JSON payloads for `400`, `401`, `503`, and unhandled `500` errors without leaking tracebacks.
 - **Lazy Initialization:** `get_rag_graph()` (`app/api/routes_rag.py`) and `get_metrics_store()` (`app/api/routes_feedback.py`) use `@lru_cache`, enabling fast startup and clean `app.dependency_overrides` in `pytest`.
@@ -54,5 +57,4 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
 ## Remaining TODOs
 
-- Replace shared `API_KEY` verification in `app/core/auth.py` with JWT/OIDC token verification for multi-user enterprise deployments.
-- Add per-tenant rate limiting and CORS middleware configuration.
+- Add Redis-backed per-tenant rate limiting and configurable CORS middleware.

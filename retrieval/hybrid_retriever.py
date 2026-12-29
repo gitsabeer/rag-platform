@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from config.settings import global_config
 from llm_gateway.router import LLMGateway
 from retrieval.acl_filters import build_acl_filters
+from retrieval.cache import EmbeddingCache, build_embedding_cache, make_embedding_cache_key
 from retrieval.factory import RetrievalFactory
 from retrieval.models import (
     EmbeddingRequest,
@@ -31,6 +32,7 @@ class HybridRetriever:
         vector_client: Optional[Any] = None,
         bm25_client: Optional[Any] = None,
         rerank_client: Optional[Reranker] = None,
+        embedding_cache: Optional[EmbeddingCache] = None,
         rrf_k: int = 60,
         vector_weight: float = 1.0,
         bm25_weight: float = 1.0,
@@ -44,9 +46,30 @@ class HybridRetriever:
         self.vector_client = vector_client or factory.get_vector_client()
         self.bm25_client = bm25_client or factory.get_bm25_client()
         self.rerank_client = rerank_client or Reranker(global_config.reranker_model)
+        self.embedding_cache = (
+            embedding_cache if embedding_cache is not None else build_embedding_cache()
+        )
         self.rrf_k = rrf_k
         self.vector_weight = vector_weight
         self.bm25_weight = bm25_weight
+
+    def _embedding_model_id(self) -> str:
+        return str(
+            getattr(self.embedding_client, "model_name", None)
+            or getattr(self.embedding_client, "embedding_model_default", None)
+            or global_config.local_embedding_model
+        )
+
+    def _get_query_embedding(self, query: str) -> Tuple[List[float], bool]:
+        cache_key = make_embedding_cache_key(self._embedding_model_id(), query)
+        cached = self.embedding_cache.get(cache_key)
+        if cached is not None:
+            return cached, True
+
+        emb_resp = self.embedding_client.embed(EmbeddingRequest(texts=[query]))
+        embedding = emb_resp.embeddings[0]
+        self.embedding_cache.set(cache_key, embedding)
+        return embedding, False
 
     def retrieve(self, req: RetrieveRequest) -> RetrieveResult:
         """
@@ -61,9 +84,8 @@ class HybridRetriever:
 
         filters = {**base_filters, **acl_filter}
 
-        # 1. Embed query
-        emb_resp = self.embedding_client.embed(EmbeddingRequest(texts=[req.query]))
-        embedding = emb_resp.embeddings[0]
+        # 1. Embed query (with Redis/Valkey or in-memory cache)
+        embedding, cache_hit = self._get_query_embedding(req.query)
 
         # 2. Concurrent Vector + BM25 search
         with ThreadPoolExecutor(max_workers=2) as executor:
@@ -92,6 +114,10 @@ class HybridRetriever:
         confidence = self._estimate_confidence(chunks, reranked=bool(debug_rerank.get("used")))
 
         debug = {
+            "embedding_cache": {
+                "backend": getattr(self.embedding_cache, "backend_name", "custom"),
+                "hit": cache_hit,
+            },
             "merge": debug_merge,
             "rerank": debug_rerank,
         }
