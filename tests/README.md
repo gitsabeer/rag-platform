@@ -16,6 +16,7 @@ Automated unit and API integration tests powered by `pytest`.
 | `test_postgres_metrics_store.py` | `PostgresMetricsStore` DDL initialization, `ON CONFLICT` JSONB upsert, feedback update, filtered `list_entries` + `dataset_builder` export, `health_check`, and FastAPI `GET /ready` `503` behavior on unhealthy DB. |
 | `test_rate_limit_cors.py` | Per-tenant `InMemoryRateLimiter` & `RedisRateLimiter` (fail-open + fallback), `X-RateLimit-*` & `429 Retry-After` responses on `/chat`, and FastAPI `CORSMiddleware` preflight verification. |
 | `test_streaming_memory.py` | Multi-tenant `InMemoryConversationStore` & `RedisConversationStore`, history-aware `rewrite_query` & `build_prompt`, `stream_chat` across Gemini/OpenAI/Ollama/`LLMGateway`, multi-turn `/chat`, `DELETE /sessions/{session_id}`, and `POST /chat/stream` SSE events. |
+| `test_upload_and_ui.py` | Built-in Web Chat UI (`GET /`), `GET /ingest/supported-types`, `POST /ingest/upload` Markdown & Vision LLM image indexing, file extension/empty/size validation, and JWT tenant isolation on upload. |
 
 ---
 

@@ -83,6 +83,7 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 | `local_chat_model` | `LOCAL_CHAT_MODEL` | `"llama3.1:latest"` | Default local Ollama chat model. |
 | `local_vision_model` | `LOCAL_VISION_MODEL` | `"llama3.2-vision"` | Default local Ollama vision model. |
 | `max_image_size_mb` | `MAX_IMAGE_SIZE_MB` | `20` | Maximum allowed image size (MB) for `image_parser`. |
+| `max_upload_size_mb` | `MAX_UPLOAD_SIZE_MB` | `25` | Maximum allowed file size (MB) for HTTP document uploads (`POST /ingest/upload`). |
 | `auth_mode` | `AUTH_MODE` | `"none"` | Authentication mode: `"none"`, `"api_key"`, or `"jwt"`. |
 | `require_auth` | `REQUIRE_AUTH` | `False` | Legacy shorthand: when `True` and `AUTH_MODE=none`, enforces `"api_key"` mode. |
 | `api_key` | `API_KEY` | `""` | Shared API key checked via constant-time comparison in `"api_key"` mode. |

@@ -61,6 +61,7 @@ class GlobalConfig(BaseSettings):
     local_chat_model: str = "llama3.1:latest"
     local_vision_model: str = "llama3.2-vision"
     max_image_size_mb: int = 20
+    max_upload_size_mb: int = 25
 
     # Security & Guardrails
     auth_mode: str = "none"  # options: "none", "api_key", "jwt"

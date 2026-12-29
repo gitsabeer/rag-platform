@@ -51,7 +51,7 @@ flowchart TD
 
 | Module | Path | Status | Description |
 | :--- | :--- | :--- | :--- |
-| **API Gateway** | [`app/`](app/README.md) | Active | FastAPI app (`/health`, `/ready`, `/chat`, `/rag/query`, `/feedback`), `lifespan`, API-key/tenant auth, structured error handlers, and threadpool execution. |
+| **API Gateway** | [`app/`](app/README.md) | Active | FastAPI app (built-in Web Chat UI at `/`, `/health`, `/ready`, `/chat`, `/chat/stream` SSE, `/sessions/{id}`, `/ingest/upload`, `/rag/query`, `/feedback`), `lifespan`, JWT/OIDC & API-key auth, per-tenant rate limiting, CORS, and structured error handlers. |
 | **Configuration** | [`config/`](config/README.md) | Active | Centralized `GlobalConfig` (`pydantic-settings` + `.env`), auto-resolved embedding dimensions, TLS/KNN settings, auth, guardrails, and metrics config. |
 | **Ingestion Pipeline** | [`ingestion/`](ingestion/README.md) | Active | Filesystem connector, PDF (with Vision fallback)/HTML/DOCX/MD/TXT/Vision LLM image parsers, idempotent UUIDv5 chunking, summarization, vector/BM25/metadata indexing, plus `batch_ingest`, `reindex`, and `watch_changes` jobs. |
 | **Retrieval Service** | [`retrieval/`](retrieval/README.md) | Active | Concurrent hybrid search with Reciprocal Rank Fusion (RRF), OpenSearch & Weaviate v4 clients with recursive ACL filters, `RetrievalFactory`, lazy BGE reranking, and domain models. |
@@ -155,7 +155,9 @@ python -m ingestion.jobs.batch_ingest /path/to/docs --tenant_id default --skip_s
 uvicorn app.main:app --reload --port 8000
 ```
 
+- Built-in Web Chat & Document Upload UI: `http://localhost:8000/`
 - OpenAPI docs: `http://localhost:8000/docs`
+- Document upload endpoint: `POST /ingest/upload` (`GET /ingest/supported-types`)
 - Liveness / readiness probes: `GET /health`, `GET /ready`
 
 ### 6. Run Tests & Offline Evaluation

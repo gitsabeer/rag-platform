@@ -1,0 +1,181 @@
+"""
+HTTP document upload and on-demand ingestion router (`POST /ingest/upload`).
+Supports PDF, DOCX, Markdown, HTML, TXT, and images (via Vision LLM).
+"""
+
+from functools import lru_cache
+import mimetypes
+from pathlib import Path
+import re
+from typing import Any, Optional
+
+from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi.concurrency import run_in_threadpool
+
+from app.api.routes_rag import get_llm_gateway
+from app.core.auth import get_auth_context
+from app.core.errors import GuardrailViolationError
+from app.core.rate_limit import enforce_rate_limit
+from config.settings import global_config
+from ingestion.chunking.semantic_chunker import semantic_chunk
+from ingestion.connectors.filesystem import SUPPORTED_EXTENSIONS
+from ingestion.enrichment.metadata_enricher import enrich_metadata
+from ingestion.enrichment.summarizer import add_summaries
+from ingestion.indexing.bm25_indexer import index_bm25
+from ingestion.indexing.metadata_indexer import index_metadata
+from ingestion.indexing.vector_indexer import index_vectors
+from ingestion.parsers.dispatcher import parse_document
+from llm_gateway.router import LLMGateway
+from retrieval.factory import RetrievalFactory
+from retrieval.models import RawDocument
+from schemas.api import AuthContext, UploadResponse
+from shared.logger_util import get_logger
+
+logger = get_logger(__name__)
+ingest_router = APIRouter(prefix="/ingest", tags=["ingestion"])
+
+_SAFE_SEGMENT_RE = re.compile(r"[^a-zA-Z0-9._\-]+")
+
+
+def _sanitize_segment(value: str, fallback: str) -> str:
+    cleaned = _SAFE_SEGMENT_RE.sub("_", (value or "").strip()).strip("._-")
+    return cleaned or fallback
+
+
+@lru_cache(maxsize=1)
+def get_ingest_clients() -> dict[str, Any]:
+    factory = RetrievalFactory()
+    vector_client = factory.get_vector_client()
+    skip_bm25 = global_config.vector_db_provider == global_config.bm25_db_provider
+    bm25_client = None if skip_bm25 else factory.get_bm25_client()
+    metadata_client = (
+        factory.get_metadata_client(provider="opensearch", index_name="rag_metadata")
+        if global_config.vector_db_provider == "opensearch"
+        else None
+    )
+    return {
+        "vector_client": vector_client,
+        "bm25_client": bm25_client,
+        "metadata_client": metadata_client,
+    }
+
+
+def _ingest_single_document(
+    raw_doc: RawDocument,
+    llm_gateway: LLMGateway,
+    clients: dict[str, Any],
+    add_summary: bool = False,
+) -> tuple[int, str]:
+    parsed = parse_document(raw_doc, llm_gateway=llm_gateway)
+    if parsed is None or not parsed.text.strip():
+        raise GuardrailViolationError(
+            f"Unable to extract text content from uploaded file '{raw_doc.metadata.get('filename', raw_doc.doc_id)}'."
+        )
+
+    chunks = [enrich_metadata(ch) for ch in semantic_chunk(parsed)]
+    if not chunks:
+        raise GuardrailViolationError("Document produced zero indexable chunks.")
+
+    if add_summary:
+        chunks = list(add_summaries(chunks, llm_gateway))
+
+    embedding_client = llm_gateway.get_embedding_client()
+    index_vectors(chunks, embedding_client, clients["vector_client"])
+
+    if clients.get("bm25_client") is not None:
+        index_bm25(chunks, clients["bm25_client"])
+
+    if clients.get("metadata_client") is not None:
+        index_metadata(chunks, clients["metadata_client"])
+
+    doc_type = chunks[0].metadata.get("doc_type", "text")
+    return len(chunks), str(doc_type)
+
+
+@ingest_router.get("/supported-types")
+async def supported_types():
+    return {
+        "extensions": sorted(SUPPORTED_EXTENSIONS),
+        "max_upload_size_mb": global_config.max_upload_size_mb,
+    }
+
+
+@ingest_router.post("/upload", response_model=UploadResponse)
+async def upload_document(
+    file: UploadFile = File(...),
+    subject: str = Form("general"),
+    visibility: str = Form("tenant"),
+    add_summary: bool = Form(False),
+    tenant_id: Optional[str] = Form(None),
+    auth: AuthContext = Depends(get_auth_context),
+    _rate_limit=Depends(enforce_rate_limit),
+    llm_gateway: LLMGateway = Depends(get_llm_gateway),
+    clients: dict[str, Any] = Depends(get_ingest_clients),
+):
+    """
+    Upload and index a document or image directly into the RAG platform.
+    """
+    raw_filename = Path(file.filename or "uploaded.txt").name
+    ext = Path(raw_filename).suffix.lower()
+    if ext not in SUPPORTED_EXTENSIONS:
+        raise GuardrailViolationError(
+            f"Unsupported file extension '{ext or '(none)'}'. Supported: {', '.join(sorted(SUPPORTED_EXTENSIONS))}"
+        )
+
+    content = await file.read()
+    if not content:
+        raise GuardrailViolationError("Uploaded file is empty.")
+
+    max_bytes = global_config.max_upload_size_mb * 1024 * 1024
+    if len(content) > max_bytes:
+        raise GuardrailViolationError(
+            f"Uploaded file exceeds maximum allowed size of {global_config.max_upload_size_mb} MB."
+        )
+
+    resolved_tenant = auth.tenant_id if auth.auth_method == "jwt" else (tenant_id or auth.tenant_id)
+    resolved_subject = _sanitize_segment(subject.lower(), "general")
+    safe_filename = _sanitize_segment(raw_filename, f"upload{ext}")
+    resolved_visibility = visibility if visibility in {"public", "tenant", "restricted"} else "tenant"
+
+    mime_type = file.content_type or mimetypes.guess_type(raw_filename)[0] or "application/octet-stream"
+    doc_id = f"{resolved_subject}/{safe_filename}"
+
+    raw_doc = RawDocument(
+        doc_id=doc_id,
+        source="upload",
+        uri=f"upload://{resolved_tenant}/{doc_id}",
+        content=content,
+        metadata={
+            "ext": ext,
+            "filename": raw_filename,
+            "subject": resolved_subject,
+            "mime_type": mime_type,
+            "uploaded_by": auth.user_id,
+        },
+        version="v1",
+        tenant_id=resolved_tenant,
+        visibility=resolved_visibility,
+    )
+
+    chunks_indexed, doc_type = await run_in_threadpool(
+        _ingest_single_document,
+        raw_doc,
+        llm_gateway,
+        clients,
+        add_summary,
+    )
+
+    logger.info(
+        f"Uploaded & indexed '{doc_id}' ({doc_type}, {chunks_indexed} chunks) for tenant='{resolved_tenant}'"
+    )
+
+    return UploadResponse(
+        status="indexed",
+        doc_id=doc_id,
+        filename=raw_filename,
+        subject=resolved_subject,
+        tenant_id=resolved_tenant,
+        doc_type=doc_type,
+        chunks_indexed=chunks_indexed,
+        message=f"Indexed {chunks_indexed} chunk(s) from '{raw_filename}' under subject '{resolved_subject}'.",
+    )

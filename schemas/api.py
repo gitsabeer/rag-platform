@@ -49,3 +49,14 @@ class FeedbackRequest(BaseModel):
     request_id: str
     feedback: int  # e.g., 1 or -1
     notes: Optional[str] = None
+
+
+class UploadResponse(BaseModel):
+    status: str = "indexed"
+    doc_id: str
+    filename: str
+    subject: str
+    tenant_id: str
+    doc_type: str
+    chunks_indexed: int
+    message: str

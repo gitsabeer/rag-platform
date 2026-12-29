@@ -1,14 +1,17 @@
 from contextlib import asynccontextmanager
 import json
 import logging
+from pathlib import Path
 import time
 import uuid
 from fastapi import FastAPI, BackgroundTasks, Depends
 from fastapi.concurrency import iterate_in_threadpool, run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes_feedback import feedback_router, get_metrics_store
+from app.api.routes_ingest import ingest_router
 from app.api.routes_rag import (
     get_conversation_store,
     get_llm_gateway,
@@ -77,6 +80,17 @@ app.add_middleware(
 register_exception_handlers(app)
 app.include_router(rag_router)
 app.include_router(feedback_router)
+app.include_router(ingest_router)
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.get("/", include_in_schema=False)
+async def web_chat_ui():
+    """Serve the built-in Web Chat & Document Upload UI."""
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 def _resolve_identity(request: APIChatRequest, auth: AuthContext) -> tuple[str, str, list[str]]:

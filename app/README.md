@@ -8,9 +8,12 @@ The `app` module provides the public HTTP interface for the RAG platform using *
 
 ```text
 app/
-├── main.py                  # FastAPI entrypoint, lifespan, /health, /ready, /chat, router mounting
+├── main.py                  # FastAPI entrypoint, lifespan, /, /health, /ready, /chat, /chat/stream, router mounting
+├── static/
+│   └── index.html           # Built-in Web Chat UI (SSE streaming, citations, feedback, drag-and-drop upload)
 ├── api/
 │   ├── routes_rag.py        # Mounted APIRouter for /rag/query & lazy cached get_rag_graph()
+│   ├── routes_ingest.py     # Mounted APIRouter for /ingest/upload & /ingest/supported-types
 │   └── routes_feedback.py   # Mounted APIRouter for /feedback & get_metrics_store()
 └── core/
     ├── auth.py              # API-key / Bearer / JWT OIDC verification & AuthContext extraction
@@ -26,11 +29,14 @@ app/
 
 | Method | Path | Request Model | Response Model | Description |
 | :--- | :--- | :--- | :--- | :--- |
+| `GET` | `/` | — | `text/html` | Built-in Web Chat UI (`app/static/index.html`) supporting live SSE streaming, multi-turn sessions, subject filtering, clickable citations, confidence badges, `/feedback` buttons, and drag-and-drop document upload. |
 | `GET` | `/health` | — | `{"status": "ok"}` | Liveness health check (`app/main.py`). |
-| `GET` | `/ready` | — | `{"status": "ready"}` | Readiness probe verifying `get_rag_graph()` resolves (`503` on failure). |
+| `GET` | `/ready` | — | `{"status": "ready"}` | Readiness probe verifying `get_rag_graph()` and `MetricsStore` resolve (`503` on failure). |
 | `POST` | `/chat` | `APIChatRequest` | `APIChatResponse` | Validates input via `guardrails`, loads/persists multi-turn `session_id` history, offloads `graph.invoke(...)` via `run_in_threadpool`, records latencies/models, and persists PII-redacted telemetry. |
 | `POST` | `/chat/stream` | `APIChatRequest` | `text/event-stream` (SSE) | Streams `metadata` → token-by-token `token` chunks via `LLMGateway.stream_chat()` → `done` SSE events with multi-turn `session_id` memory and PII-safe telemetry. |
 | `DELETE` | `/sessions/{session_id}` | — | JSON status object | Clears multi-turn conversation history for the authenticated tenant + `session_id`. |
+| `GET` | `/ingest/supported-types` | — | JSON object | Returns supported file extensions and `max_upload_size_mb`. |
+| `POST` | `/ingest/upload` | `multipart/form-data` (`file`, `subject`, `visibility`, `add_summary`, `tenant_id`) | `UploadResponse` | Validates extension & size, enforces tenant isolation & rate limits, parses (including Vision LLM for images), chunks, embeds, and indexes directly into vector/BM25/metadata stores. |
 | `POST` | `/rag/query` | `APIChatRequest` | Graph state dict | Mounted via `app/api/routes_rag.py` with `AuthContext`, guardrails, and threadpool execution. |
 | `POST` | `/feedback` | `FeedbackRequest` | JSON status object | Mounted via `app/api/routes_feedback.py`; PII-redacts notes and updates `MetricsStore` asynchronously. |
 
@@ -58,8 +64,5 @@ From `rag-platform/`:
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
----
-
-## Remaining TODOs
-
-- Add a web chat frontend + document upload endpoint (`POST /ingest/upload`).
+- Built-in Web Chat & Upload UI: `http://localhost:8000/`
+- OpenAPI Swagger docs: `http://localhost:8000/docs`
