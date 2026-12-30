@@ -123,6 +123,13 @@ class RestAPIConnector:
             else:
                 items = []
 
+            if not items:
+                top_keys = list(payload.keys()) if isinstance(payload, dict) else type(payload).__name__
+                logger.warning(
+                    f"RestAPIConnector extracted 0 items from '{url}' with items_path={self.items_path!r} "
+                    f"(response keys: {top_keys})."
+                )
+
             for item in items:
                 global_idx += 1
                 item_id = str(item.get(self.id_field) or global_idx)
