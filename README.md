@@ -1,5 +1,7 @@
 # RAG Platform
 
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 A modular, multi-tenant **Retrieval-Augmented Generation (RAG)** platform built with **FastAPI**, **LangGraph**, concurrent hybrid search with **Reciprocal Rank Fusion (RRF)** (**OpenSearch** / **Weaviate v4**), cross-encoder reranking, Vision LLM image extraction, safety guardrails, PII-safe telemetry, and a multi-provider **LLM Gateway** (OpenAI, Azure OpenAI, Google Gemini, and local Ollama / SentenceTransformers / FastEmbed).
 
 ---
@@ -175,6 +177,14 @@ python -m evaluation.ragas_runner logs/eval_dataset.jsonl --output logs/eval_rep
 
 ## Remaining Roadmap
 
-- **Ingestion:** Kafka/Service Bus consumer hook for `watch_changes.py` and CLI source routing for S3/Confluence/Notion.
-- **Retrieval:** Retrieval confidence gating in `rag_graph` and optional semantic result caching.
-- **Cloud IaC:** Terraform modules in `infra/terraform/` for AWS/GCP/Azure deployment.
+- **Retrieval:** Optional semantic query-result caching and Cohere Rerank provider option.
+- **Orchestration:** Dynamic search strategy selector and multi-step agentic reasoning loop.
+- **Cloud IaC:** Terraform / Helm / OpenShift deployment manifests in `infra/` once target cloud is chosen.
+
+---
+
+## License
+
+Copyright 2026 gitsabeer
+
+Licensed under the **Apache License, Version 2.0** — see [LICENSE](LICENSE) for full terms.
