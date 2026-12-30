@@ -4,6 +4,7 @@ Fetches HTTP(S) pages and emits RawDocuments ready for `html_parser` or `text_pa
 """
 
 from collections import deque
+from collections.abc import MutableMapping
 import hashlib
 from html.parser import HTMLParser
 from typing import Any, Iterable, List, Optional, Sequence, Set
@@ -82,7 +83,7 @@ class WebURLConnector:
         }
         if headers:
             default_headers.update(headers)
-        if hasattr(self.session, "headers") and isinstance(self.session.headers, dict):
+        if hasattr(self.session, "headers") and isinstance(self.session.headers, MutableMapping):
             self.session.headers.update(default_headers)
 
     def load_documents(self) -> Iterable[RawDocument]:

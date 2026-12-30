@@ -4,6 +4,7 @@ Supports header/Bearer/API-key auth, nested JSON items extraction (`items_path`)
 and next-page / cursor pagination, rendering each item into a Markdown RawDocument.
 """
 
+from collections.abc import MutableMapping
 import hashlib
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 from urllib.parse import urlparse
@@ -83,7 +84,7 @@ class RestAPIConnector:
             req_headers[api_key_header] = api_key
         if headers:
             req_headers.update(headers)
-        if hasattr(self.session, "headers") and isinstance(self.session.headers, dict):
+        if hasattr(self.session, "headers") and isinstance(self.session.headers, MutableMapping):
             self.session.headers.update(req_headers)
 
     def _item_to_markdown(self, item: Dict[str, Any], item_id: str, title: str) -> str:
