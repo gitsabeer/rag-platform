@@ -19,3 +19,4 @@ The `observability` module provides stage latency timing and optional **OpenTele
 - [`../app/api/routes_observability.py`](../app/api/routes_observability.py) — Exposes `GET /metrics` (Prometheus text), `GET /audit/logs` (PII-safe retrieval access audit trail), and `GET /audit/usage` (per-tenant token usage & P50/P95 latency summary).
 - [`../shared/telemetry.py`](../shared/telemetry.py) — `RAGLogEntry`, `StageLatency`, `ModelUsage` (with `prompt_tokens`, `completion_tokens`, `total_tokens`), and `RAGTelemetryHandler`.
 - [`../evaluation/metrics_store.py`](../evaluation/metrics_store.py) — `PostgresMetricsStore` & `SQLiteMetricsStore` persisting captured latencies, token accounting, and feedback.
+- [`../infra/monitoring/`](../infra/monitoring/prometheus.yml) — Self-hosted Prometheus + Grafana OSS (`docker compose --profile monitoring up -d`) with auto-provisioned **RAG Platform — Observability & Token Usage** dashboard at `http://localhost:3000`.

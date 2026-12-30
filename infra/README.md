@@ -7,13 +7,19 @@ The `infra` directory houses Infrastructure as Code (IaC) scaffolding (`terrafor
 ## Existing Deployment Files
 
 - [`../Dockerfile`](../Dockerfile) — Non-root Python 3.12 production container image (with OpenShift `restricted-v2` group-`0` writable `/app/logs` and HuggingFace cache dir) and `/health` `HEALTHCHECK`.
-- [`../docker-compose.yml`](../docker-compose.yml) — Full-stack local orchestration (`docker compose up -d --build`) running FastAPI (`api` on `:8000` with persistent `hf-cache`), OpenSearch (`:9200`), self-hosted Valkey/Redis (`:6379`), PostgreSQL (`:5432`), and optional OpenSearch Dashboards (`docker compose --profile dashboards up -d`).
+- [`../docker-compose.yml`](../docker-compose.yml) — Full-stack local orchestration (`docker compose up -d --build`) running FastAPI (`api` on `:8000` with persistent `hf-cache`), OpenSearch (`:9200`), self-hosted Valkey/Redis (`:6379`), PostgreSQL (`:5432`), optional OpenSearch Dashboards (`--profile dashboards`), and optional self-hosted **Prometheus (`:9090`) + Grafana OSS (`:3000`)** (`--profile monitoring`).
 
 ## Directory Structure
 
 ```text
 infra/
-└── terraform/   # Planned Terraform modules (currently empty)
+├── monitoring/
+│   ├── prometheus.yml                                           # Scrapes /metrics on api:8000 & host.docker.internal:8000
+│   └── grafana/
+│       ├── provisioning/datasources/prometheus.yml              # Auto-provisions Prometheus datasource
+│       ├── provisioning/dashboards/dashboards.yml               # Auto-loads dashboard JSONs
+│       └── dashboards/rag_platform_overview.json                # Prebuilt RAG Platform observability dashboard
+└── terraform/                                                   # Planned Terraform modules (currently empty)
 ```
 
 ---
