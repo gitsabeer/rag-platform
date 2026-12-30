@@ -93,6 +93,12 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 | `ingestion_dlq_stream_key` | `INGESTION_DLQ_STREAM_KEY` | `"rag:ingest:dlq"` | Dead-letter Redis Stream key for failed ingestion events. |
 | `ingestion_consumer_group` | `INGESTION_CONSUMER_GROUP` | `"rag-ingest-workers"` | Redis Streams consumer group name for horizontal ingestion workers. |
 | `upload_staging_dir` | `UPLOAD_STAGING_DIR` | `"logs/uploads"` | Local staging directory for async-uploaded files awaiting worker indexing. |
+| `object_store_backend` | `OBJECT_STORE_BACKEND` | `"local"` | Raw + parsed archival backend: `"local"`, `"s3"` (AWS S3 or MinIO), or `"none"`. |
+| `object_store_local_dir` | `OBJECT_STORE_LOCAL_DIR` | `"logs/object_store"` | Root directory for `LocalObjectStore` archival. |
+| `object_store_bucket` | `OBJECT_STORE_BUCKET` | `""` | S3 / MinIO bucket name when `OBJECT_STORE_BACKEND=s3`. |
+| `object_store_prefix` | `OBJECT_STORE_PREFIX` | `"rag-archive"` | Key prefix inside the S3 / MinIO archival bucket. |
+| `object_store_endpoint_url` | `OBJECT_STORE_ENDPOINT_URL` | `""` | Optional custom S3-compatible / MinIO endpoint URL. |
+| `object_store_region` | `OBJECT_STORE_REGION` | `""` | Optional AWS region for `S3ObjectStore`. |
 | `auth_mode` | `AUTH_MODE` | `"none"` | Authentication mode: `"none"`, `"api_key"`, or `"jwt"`. |
 | `require_auth` | `REQUIRE_AUTH` | `False` | Legacy shorthand: when `True` and `AUTH_MODE=none`, enforces `"api_key"` mode. |
 | `api_key` | `API_KEY` | `""` | Shared API key checked via constant-time comparison in `"api_key"` mode. |

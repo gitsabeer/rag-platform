@@ -11,8 +11,12 @@ from config.settings import global_config
 from ingestion.connectors.confluence import ConfluenceConnector
 from ingestion.connectors.filesystem import load_from_directory
 from ingestion.connectors.notion import NotionConnector
+from ingestion.connectors.rest_api import RestAPIConnector
 from ingestion.connectors.s3 import S3Connector
+from ingestion.connectors.sql_connector import SQLConnector
+from ingestion.connectors.web_url import WebURLConnector
 from ingestion.parsers.dispatcher import parse_document
+from ingestion.storage.object_store import ObjectStore, build_object_store
 from ingestion.chunking.semantic_chunker import semantic_chunk
 from ingestion.enrichment.metadata_enricher import enrich_metadata
 from ingestion.enrichment.summarizer import add_summaries
@@ -86,8 +90,20 @@ def load_documents_for_source(
     notion_token: Optional[str] = None,
     notion_database_id: Optional[str] = None,
     notion_query: str = "",
+    urls: Optional[list[str]] = None,
+    url_max_depth: int = 0,
+    url_max_pages: int = 25,
+    sql_uri: Optional[str] = None,
+    sql_query: Optional[str] = None,
+    sql_id_col: Optional[str] = None,
+    sql_title_col: Optional[str] = None,
+    api_url: Optional[str] = None,
+    api_items_path: Optional[str] = None,
+    api_next_page_path: Optional[str] = None,
+    api_bearer_token: Optional[str] = None,
+    api_key: Optional[str] = None,
 ) -> Iterable[RawDocument]:
-    """Loads RawDocuments from the requested connector source (filesystem, s3, confluence, notion)."""
+    """Loads RawDocuments from filesystem, s3, confluence, notion, url, sql, or api."""
     src = (source or "filesystem").strip().lower()
 
     if src == "filesystem":
@@ -133,7 +149,45 @@ def load_documents_for_source(
             return connector.fetch_database(notion_database_id)
         return connector.search_pages(query=notion_query or "")
 
-    raise ValueError(f"Unsupported ingestion source '{source}'. Expected: filesystem, s3, confluence, notion.")
+    if src == "url":
+        if not urls:
+            raise ValueError("URL source requires --urls (comma-separated HTTP/HTTPS URLs).")
+        connector = WebURLConnector(
+            urls=urls,
+            tenant_id=tenant_id,
+            max_depth=url_max_depth,
+            max_pages=url_max_pages,
+        )
+        return connector.load_documents()
+
+    if src == "sql":
+        if not sql_uri or not sql_query:
+            raise ValueError("SQL source requires --sql_uri and --sql_query.")
+        connector = SQLConnector(
+            connection_uri=sql_uri,
+            query=sql_query,
+            id_column=sql_id_col,
+            title_column=sql_title_col,
+            tenant_id=tenant_id,
+        )
+        return connector.load_documents()
+
+    if src == "api":
+        if not api_url:
+            raise ValueError("API source requires --api_url.")
+        connector = RestAPIConnector(
+            endpoint_url=api_url,
+            items_path=api_items_path,
+            next_page_path=api_next_page_path,
+            bearer_token=api_bearer_token or os.getenv("INGEST_API_BEARER_TOKEN"),
+            api_key=api_key or os.getenv("INGEST_API_KEY"),
+            tenant_id=tenant_id,
+        )
+        return connector.load_documents()
+
+    raise ValueError(
+        f"Unsupported ingestion source '{source}'. Expected: filesystem, s3, confluence, notion, url, sql, api."
+    )
 
 
 def run_batch_ingest(
@@ -148,6 +202,7 @@ def run_batch_ingest(
     skip_bm25: bool = False,
     skip_metadata: bool = False,
     raw_docs: Optional[Iterable[RawDocument]] = None,
+    object_store: Optional[ObjectStore] = None,
 ):
     """
     Parsing: Files/Connectors -> RawDocument -> ParsedDocument
@@ -165,10 +220,29 @@ def run_batch_ingest(
         if raw_docs is not None
         else list(load_from_directory(root_dir or ".", tenant_id=tenant_id))
     )
-    parsed_docs = [
-        d for d in (parse_document(r, llm_gateway=llm_gateway) for r in loaded_docs)
-        if d is not None
-    ]
+    parsed_docs = []
+    for raw in loaded_docs:
+        parsed = parse_document(raw, llm_gateway=llm_gateway)
+        if parsed is None:
+            continue
+        if object_store is not None:
+            try:
+                raw_bytes = (
+                    raw.content
+                    if isinstance(raw.content, (bytes, bytearray))
+                    else str(raw.content).encode("utf-8")
+                )
+                object_store.put_raw(
+                    tenant_id=raw.tenant_id,
+                    doc_id=raw.doc_id,
+                    content=bytes(raw_bytes),
+                    content_type=str(raw.metadata.get("mime_type") or "application/octet-stream"),
+                    metadata={"filename": raw.metadata.get("filename"), "subject": raw.metadata.get("subject")},
+                )
+                object_store.put_parsed(tenant_id=raw.tenant_id, doc_id=raw.doc_id, text=parsed.text)
+            except Exception as exc:
+                logger.warning(f"Archival skipped for '{raw.doc_id}': {exc}")
+        parsed_docs.append(parsed)
 
     all_chunks = []
     for pd in parsed_docs:
@@ -213,7 +287,7 @@ def main():
         "--source",
         default="filesystem",
         type=str,
-        choices=["filesystem", "s3", "confluence", "notion"],
+        choices=["filesystem", "s3", "confluence", "notion", "url", "sql", "api"],
         help="Document connector source (default: filesystem).",
     )
     # S3 connector options
@@ -232,6 +306,22 @@ def main():
     parser.add_argument("--notion_token", default=None, type=str, help="Notion integration token (or NOTION_API_TOKEN).")
     parser.add_argument("--notion_database_id", default=None, type=str, help="Notion database ID to ingest.")
     parser.add_argument("--notion_query", default="", type=str, help="Optional Notion search query when not using --notion_database_id.")
+    # Web URL connector options
+    parser.add_argument("--urls", default=None, type=str, help="Comma-separated HTTP(S) URLs (for --source url).")
+    parser.add_argument("--url_max_depth", default=0, type=int, help="Same-host crawl depth (default: 0).")
+    parser.add_argument("--url_max_pages", default=25, type=int, help="Max pages to fetch (default: 25).")
+    # SQL connector options
+    parser.add_argument("--sql_uri", default=None, type=str, help="SQLite/PostgreSQL connection URI (for --source sql).")
+    parser.add_argument("--sql_query", default=None, type=str, help="Read-only SELECT query (for --source sql).")
+    parser.add_argument("--sql_id_col", default=None, type=str, help="Optional row ID column name.")
+    parser.add_argument("--sql_title_col", default=None, type=str, help="Optional row title column name.")
+    # REST API connector options
+    parser.add_argument("--api_url", default=None, type=str, help="REST API JSON endpoint URL (for --source api).")
+    parser.add_argument("--api_items_path", default=None, type=str, help="Dot path to JSON items array (e.g. data.items).")
+    parser.add_argument("--api_next_page_path", default=None, type=str, help="Dot path to next-page URL.")
+    parser.add_argument("--api_bearer_token", default=None, type=str, help="Optional Bearer token for REST API.")
+    parser.add_argument("--api_key", default=None, type=str, help="Optional X-API-Key for REST API.")
+    parser.add_argument("--skip_archive", action="store_true", help="Skip archiving raw/parsed documents to ObjectStore.")
 
     parser.add_argument(
         "--vector_provider",
@@ -289,6 +379,18 @@ def main():
                 notion_token=args.notion_token,
                 notion_database_id=args.notion_database_id,
                 notion_query=args.notion_query,
+                urls=[u.strip() for u in args.urls.split(",") if u.strip()] if args.urls else None,
+                url_max_depth=args.url_max_depth,
+                url_max_pages=args.url_max_pages,
+                sql_uri=args.sql_uri,
+                sql_query=args.sql_query,
+                sql_id_col=args.sql_id_col,
+                sql_title_col=args.sql_title_col,
+                api_url=args.api_url,
+                api_items_path=args.api_items_path,
+                api_next_page_path=args.api_next_page_path,
+                api_bearer_token=args.api_bearer_token,
+                api_key=args.api_key,
             )
         )
     except ValueError as exc:
@@ -324,6 +426,7 @@ def main():
         skip_bm25=skip_bm25,
         skip_metadata=args.skip_metadata,
         raw_docs=raw_docs,
+        object_store=None if args.skip_archive else build_object_store(),
     )
 
 

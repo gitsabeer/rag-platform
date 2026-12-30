@@ -74,6 +74,14 @@ class GlobalConfig(BaseSettings):
     ingestion_consumer_group: str = "rag-ingest-workers"
     upload_staging_dir: str = "logs/uploads"
 
+    # Raw + Parsed Document Object Storage Archival (local filesystem or AWS S3 / MinIO)
+    object_store_backend: str = "local"  # options: "local", "s3", "none"
+    object_store_local_dir: str = "logs/object_store"
+    object_store_bucket: str = ""
+    object_store_prefix: str = "rag-archive"
+    object_store_endpoint_url: str = ""  # Optional MinIO / S3-compatible endpoint URL
+    object_store_region: str = ""
+
     # Security & Guardrails
     auth_mode: str = "none"  # options: "none", "api_key", "jwt"
     require_auth: bool = False  # legacy shorthand: when True and auth_mode=="none", behaves as "api_key"

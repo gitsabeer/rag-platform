@@ -9,8 +9,9 @@ from pathlib import Path
 import re
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import Response
 
 from app.api.routes_rag import get_llm_gateway
 from app.core.auth import get_auth_context
@@ -27,6 +28,7 @@ from ingestion.indexing.vector_indexer import index_vectors
 from ingestion.jobs.event_worker import IngestionEventQueue, build_ingestion_queue
 from ingestion.jobs.watch_changes import DocumentChangeEvent
 from ingestion.parsers.dispatcher import parse_document
+from ingestion.storage.object_store import ObjectStore, build_object_store
 from llm_gateway.router import LLMGateway
 from retrieval.factory import RetrievalFactory
 from retrieval.models import RawDocument
@@ -73,17 +75,48 @@ def get_ingestion_queue() -> IngestionEventQueue:
     return build_ingestion_queue()
 
 
+@lru_cache(maxsize=1)
+def get_object_store() -> ObjectStore:
+    return build_object_store()
+
+
 def _ingest_single_document(
     raw_doc: RawDocument,
     llm_gateway: LLMGateway,
     clients: dict[str, Any],
     add_summary: bool = False,
+    object_store: Optional[ObjectStore] = None,
 ) -> tuple[int, str]:
     parsed = parse_document(raw_doc, llm_gateway=llm_gateway)
     if parsed is None or not parsed.text.strip():
         raise GuardrailViolationError(
             f"Unable to extract text content from uploaded file '{raw_doc.metadata.get('filename', raw_doc.doc_id)}'."
         )
+
+    if object_store is not None:
+        try:
+            raw_bytes = raw_doc.content if isinstance(raw_doc.content, (bytes, bytearray)) else str(raw_doc.content).encode("utf-8")
+            archive_uri = object_store.put_raw(
+                tenant_id=raw_doc.tenant_id,
+                doc_id=raw_doc.doc_id,
+                content=bytes(raw_bytes),
+                content_type=str(raw_doc.metadata.get("mime_type") or "application/octet-stream"),
+                metadata={
+                    "filename": raw_doc.metadata.get("filename"),
+                    "subject": raw_doc.metadata.get("subject"),
+                },
+            )
+            parsed_uri = object_store.put_parsed(
+                tenant_id=raw_doc.tenant_id,
+                doc_id=raw_doc.doc_id,
+                text=parsed.text,
+            )
+            if archive_uri:
+                parsed.metadata["archive_uri"] = archive_uri
+            if parsed_uri:
+                parsed.metadata["parsed_archive_uri"] = parsed_uri
+        except Exception as exc:
+            logger.warning(f"ObjectStore archival skipped for '{raw_doc.doc_id}': {exc}")
 
     chunks = [enrich_metadata(ch) for ch in semantic_chunk(parsed)]
     if not chunks:
@@ -126,6 +159,7 @@ async def upload_document(
     llm_gateway: LLMGateway = Depends(get_llm_gateway),
     clients: dict[str, Any] = Depends(get_ingest_clients),
     queue: IngestionEventQueue = Depends(get_ingestion_queue),
+    object_store: ObjectStore = Depends(get_object_store),
 ):
     """
     Upload and index a document or image directly into the RAG platform.
@@ -214,6 +248,7 @@ async def upload_document(
         llm_gateway,
         clients,
         add_summary,
+        object_store,
     )
 
     logger.info(
@@ -290,6 +325,37 @@ async def list_indexed_documents(
     )
 
 
+@ingest_router.get("/documents/{doc_id:path}/download")
+async def download_archived_document(
+    doc_id: str,
+    tenant_id: Optional[str] = Query(default=None),
+    auth: AuthContext = Depends(get_auth_context),
+    _rate_limit=Depends(enforce_rate_limit),
+    object_store: ObjectStore = Depends(get_object_store),
+):
+    """Downloads the archived raw document bytes scoped to the authenticated tenant."""
+    cleaned_doc_id = (doc_id or "").strip().lstrip("/")
+    if not cleaned_doc_id:
+        raise GuardrailViolationError("Document ID must not be empty.")
+
+    resolved_tenant = _resolve_tenant(tenant_id, auth)
+    result = await run_in_threadpool(object_store.get_raw, resolved_tenant, cleaned_doc_id)
+    if result is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Archived document '{cleaned_doc_id}' not found for tenant '{resolved_tenant}'.",
+        )
+
+    data, meta = result
+    content_type = str(meta.get("content_type") or "application/octet-stream")
+    filename = str(meta.get("filename") or Path(cleaned_doc_id).name)
+    return Response(
+        content=data,
+        media_type=content_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 @ingest_router.delete("/documents/{doc_id:path}", response_model=DeleteDocumentResponse)
 async def delete_indexed_document(
     doc_id: str,
@@ -297,9 +363,11 @@ async def delete_indexed_document(
     auth: AuthContext = Depends(get_auth_context),
     _rate_limit=Depends(enforce_rate_limit),
     clients: dict[str, Any] = Depends(get_ingest_clients),
+    object_store: ObjectStore = Depends(get_object_store),
 ):
     """
-    Deletes all indexed chunks belonging to (tenant_id, doc_id) across vector, BM25, and metadata stores.
+    Deletes all indexed chunks belonging to (tenant_id, doc_id) across vector, BM25,
+    metadata stores, and archived object storage.
     """
     cleaned_doc_id = (doc_id or "").strip().lstrip("/")
     if not cleaned_doc_id:
@@ -312,6 +380,7 @@ async def delete_indexed_document(
         resolved_tenant,
         clients,
     )
+    await run_in_threadpool(object_store.delete_doc, resolved_tenant, cleaned_doc_id)
     logger.info(
         f"Deleted doc_id='{cleaned_doc_id}' ({deleted_chunks} chunk(s)) for tenant='{resolved_tenant}'"
     )

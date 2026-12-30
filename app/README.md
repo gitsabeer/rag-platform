@@ -38,7 +38,8 @@ app/
 | `GET` | `/ingest/supported-types` | — | JSON object | Returns supported file extensions and `max_upload_size_mb`. |
 | `POST` | `/ingest/upload` | `multipart/form-data` (`file`, `subject`, `visibility`, `add_summary`, `async_ingest`, `tenant_id`) | `UploadResponse` | Validates extension & size, enforces tenant isolation & rate limits; indexes synchronously or stages & enqueues onto Redis Streams (`status="queued"`, `job_id`) when `async_ingest=true`. |
 | `GET` | `/ingest/documents` | Query: `subject`, `tenant_id`, `limit` | `DocumentListResponse` | Lists indexed documents (aggregated by `doc_id` with chunk count, subject, `doc_type`) scoped to the authenticated tenant. |
-| `DELETE` | `/ingest/documents/{doc_id}` | Query: `tenant_id` | `DeleteDocumentResponse` | Deletes all chunks for `(tenant_id, doc_id)` across vector, BM25, and metadata stores (supports slash paths like `finance/pricing.md` and enforces JWT tenant isolation). |
+| `GET` | `/ingest/documents/{doc_id}/download` | Query: `tenant_id` | Binary attachment | Downloads the archived raw document bytes from `ObjectStore` (`LocalObjectStore` or S3/MinIO) with strict JWT tenant isolation. |
+| `DELETE` | `/ingest/documents/{doc_id}` | Query: `tenant_id` | `DeleteDocumentResponse` | Deletes all chunks for `(tenant_id, doc_id)` across vector, BM25, metadata stores, and archived object storage. |
 | `POST` | `/rag/query` | `APIChatRequest` | Graph state dict | Mounted via `app/api/routes_rag.py` with `AuthContext`, guardrails, and threadpool execution. |
 | `POST` | `/feedback` | `FeedbackRequest` | JSON status object | Mounted via `app/api/routes_feedback.py`; PII-redacts notes, updates `MetricsStore`, and increments `rag_feedback_total`. |
 | `GET` | `/metrics` | — | `text/plain` (Prometheus) | Exports Prometheus counters & histograms (`rag_requests_total`, `rag_tokens_total`, `rag_request_duration_ms`, `rag_retrieval_confidence`, `rag_feedback_total`). |

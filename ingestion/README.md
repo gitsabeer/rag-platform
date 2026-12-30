@@ -28,6 +28,9 @@ flowchart LR
 | `s3.py` | Implemented | `S3Connector` / `load_from_s3` streams supported files from AWS S3 / S3-compatible buckets (lazy `boto3`, pagination, ETag versioning, tenant/ACL metadata). |
 | `notion.py` | Implemented | `NotionConnector` queries Notion databases and pages via REST API, recursively rendering blocks (headings, lists, code, tables) into Markdown `RawDocument`s. |
 | `confluence.py` | Implemented | `ConfluenceConnector` fetches pages by space key or CQL (Basic Auth or Bearer PAT) and emits wrapped HTML `RawDocument`s for `html_parser`. |
+| `web_url.py` | Implemented | `WebURLConnector` fetches HTTP/HTTPS URLs (with optional same-host depth crawling & scheme validation) into HTML/Markdown/text `RawDocument`s. |
+| `sql_connector.py` | Implemented | `SQLConnector` runs validated read-only `SELECT`/`WITH` queries on SQLite or PostgreSQL and converts rows into Markdown `RawDocument`s. |
+| `rest_api.py` | Implemented | `RestAPIConnector` fetches paginated JSON records from any REST API (`items_path`, `next_page_path`, Bearer/API-Key auth) into Markdown `RawDocument`s. |
 
 ### 2. `parsers/` — Format Extraction
 
@@ -67,10 +70,16 @@ flowchart LR
 
 | File | Status | Description |
 | :--- | :--- | :--- |
-| `batch_ingest.py` | Implemented | Multi-source CLI (`--source filesystem\|s3\|confluence\|notion`) running load → parse → chunk → enrich → optional summarize → vector/BM25/metadata index. Skips initializing BM25/metadata clients when skipped via flags. |
+| `batch_ingest.py` | Implemented | Multi-source CLI (`--source filesystem\|s3\|confluence\|notion\|url\|sql\|api`) with optional raw+parsed `ObjectStore` archival (`--skip_archive` to disable). |
 | `reindex.py` | Implemented | Tenant reindex CLI with optional `--purge` (OpenSearch `delete_by_query` for `tenant_id`) before re-running `run_batch_ingest`. |
 | `watch_changes.py` | Implemented | Incremental ingestion via `DocumentChangeEvent`, `process_change_event(...)` (including real `delete_by_doc_id` across vector/BM25/metadata stores), SHA-256 diffing (`scan_changed_files`), and polling `watch_directory(...)`. |
 | `event_worker.py` | Implemented | Async event-driven ingestion worker (`RedisStreamIngestionQueue` with consumer groups + DLQ, `InMemoryIngestionQueue` fallback, `process_stream_batch`, and CLI `python -m ingestion.jobs.event_worker --consumer worker-1`). |
+
+### 7. `storage/` — Raw & Parsed Object Storage Archival
+
+| File | Status | Description |
+| :--- | :--- | :--- |
+| `object_store.py` | Implemented | `LocalObjectStore` (default local archive under `logs/object_store/`), `S3ObjectStore` (AWS S3 & self-hosted MinIO via `OBJECT_STORE_ENDPOINT_URL`), `NullObjectStore`, and `build_object_store()`. Archives both raw originals and parsed Markdown and powers `GET /ingest/documents/{doc_id}/download`. |
 
 ---
 
