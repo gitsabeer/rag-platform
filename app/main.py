@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.routes_feedback import feedback_router, get_metrics_store
 from app.api.routes_ingest import ingest_router
+from app.api.routes_observability import observability_router
 from app.api.routes_rag import (
     get_conversation_store,
     get_llm_gateway,
@@ -31,7 +32,8 @@ from config.settings import global_config
 from evaluation.metrics_store import MetricsStore
 from guardrails.checks import sanitize_output, validate_input
 from llm_gateway.router import LLMGateway
-from observability.tracing import trace_stage
+from observability.metrics import estimate_tokens, metrics_registry
+from observability.tracing import configure_otel, shutdown_otel, trace_stage
 from rag_graph.graph_builder import DEFAULT_ABSTENTION_MESSAGE, should_gate_confidence
 from rag_graph.nodes import (
     build_prompt_node,
@@ -55,8 +57,16 @@ logger = get_logger(__name__)
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     logger.info("RAG Platform API starting up...")
+    if global_config.otel_enabled:
+        configure_otel(
+            service_name=global_config.otel_service_name,
+            otlp_endpoint=global_config.otel_exporter_otlp_endpoint,
+            fastapi_app=_app,
+        )
     yield
     logger.info("RAG Platform API shutting down...")
+    if global_config.otel_enabled:
+        shutdown_otel()
     try:
         if get_metrics_store.cache_info().currsize > 0:
             store = get_metrics_store()
@@ -82,6 +92,7 @@ register_exception_handlers(app)
 app.include_router(rag_router)
 app.include_router(feedback_router)
 app.include_router(ingest_router)
+app.include_router(observability_router)
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 if STATIC_DIR.exists():
@@ -201,15 +212,29 @@ async def chat_endpoint(
         )
 
     handler.record_stage("total_request", total_timer.duration_ms)
+    metrics_registry.observe_latency(tenant_id, "total_request", total_timer.duration_ms)
 
     debug_info = final_state.get("debug") or {}
     for stage_name, duration_ms in (debug_info.get("stage_latencies") or {}).items():
         handler.record_stage(stage_name, duration_ms)
+        metrics_registry.observe_latency(tenant_id, stage_name, duration_ms)
     for model_rec in debug_info.get("models_used") or []:
         if isinstance(model_rec, dict) and model_rec.get("model_name"):
+            p_tok = int(model_rec.get("prompt_tokens") or 0)
+            c_tok = int(model_rec.get("completion_tokens") or 0)
+            t_tok = int(model_rec.get("total_tokens") or (p_tok + c_tok))
             handler.record_model(
                 model_rec.get("stage", "generation"),
                 model_rec["model_name"],
+                prompt_tokens=p_tok,
+                completion_tokens=c_tok,
+                total_tokens=t_tok,
+            )
+            metrics_registry.record_tokens(
+                tenant_id=tenant_id,
+                model=model_rec["model_name"],
+                prompt_tokens=p_tok,
+                completion_tokens=c_tok,
             )
 
     answer = final_state.get("answer", "I could not generate an answer.")
@@ -217,6 +242,13 @@ async def chat_endpoint(
         answer = sanitize_output(answer)
 
     confidence = float(final_state.get("retrieval_confidence", 0.0))
+    metrics_registry.observe_confidence(tenant_id, confidence)
+    metrics_registry.record_request(
+        tenant_id=tenant_id,
+        endpoint="/chat",
+        status="ok",
+        confidence_gated=bool(final_state.get("confidence_gated", False)),
+    )
     citations = final_state.get("citations", [])
     sources = _extract_sources(citations)
 
@@ -334,7 +366,16 @@ async def chat_stream_endpoint(
 
             for stage_name, duration_ms in (debug_info.get("stage_latencies") or {}).items():
                 handler.record_stage(stage_name, duration_ms)
+                metrics_registry.observe_latency(tenant_id, stage_name, duration_ms)
             handler.record_stage("total_request", total_ms)
+            metrics_registry.observe_latency(tenant_id, "total_request", total_ms)
+            metrics_registry.observe_confidence(tenant_id, confidence)
+            metrics_registry.record_request(
+                tenant_id=tenant_id,
+                endpoint="/chat/stream",
+                status="ok",
+                confidence_gated=True,
+            )
 
             chunks_for_log = state.get("retrieved_chunks") or []
             if global_config.enable_pii_redaction:
@@ -413,12 +454,50 @@ async def chat_stream_endpoint(
         if global_config.enable_guardrails:
             answer = sanitize_output(answer)
 
-        # 3. Record latencies, persist multi-turn memory & PII-safe telemetry
+        # 3. Record latencies, token estimates, persist multi-turn memory & PII-safe telemetry
         debug_info = state.get("debug") or {}
         for stage_name, duration_ms in (debug_info.get("stage_latencies") or {}).items():
             handler.record_stage(stage_name, duration_ms)
+            metrics_registry.observe_latency(tenant_id, stage_name, duration_ms)
         handler.record_stage("llm_generation", gen_ms)
         handler.record_stage("total_request", total_ms)
+        metrics_registry.observe_latency(tenant_id, "llm_generation", gen_ms)
+        metrics_registry.observe_latency(tenant_id, "total_request", total_ms)
+        metrics_registry.observe_confidence(tenant_id, confidence)
+        metrics_registry.record_request(
+            tenant_id=tenant_id,
+            endpoint="/chat/stream",
+            status="ok",
+            confidence_gated=False,
+        )
+
+        prompt_tok_est = estimate_tokens(system_prompt) + estimate_tokens(state.get("prompt", query))
+        comp_tok_est = estimate_tokens(answer)
+        raw_gemini_model = getattr(getattr(llm_gateway, "gemini_client", None), "chat_model_default", None)
+        if global_config.default_chat_provider == "gemini":
+            stream_model = (
+                raw_gemini_model
+                if isinstance(raw_gemini_model, str) and raw_gemini_model
+                else global_config.gemini_chat_model
+            )
+        elif global_config.default_chat_provider == "openai":
+            stream_model = global_config.openai_chat_model
+        else:
+            stream_model = global_config.local_chat_model
+        stream_model = str(stream_model or global_config.default_chat_provider)
+        handler.record_model(
+            "generation",
+            stream_model,
+            prompt_tokens=prompt_tok_est,
+            completion_tokens=comp_tok_est,
+            total_tokens=prompt_tok_est + comp_tok_est,
+        )
+        metrics_registry.record_tokens(
+            tenant_id=tenant_id,
+            model=stream_model,
+            prompt_tokens=prompt_tok_est,
+            completion_tokens=comp_tok_est,
+        )
 
         chunks_for_log = state.get("retrieved_chunks") or []
         if global_config.enable_pii_redaction:

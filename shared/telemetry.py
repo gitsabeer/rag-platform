@@ -21,6 +21,9 @@ class StageLatency(BaseModel):
 class ModelUsage(BaseModel):
     stage: str
     model_name: str
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
 
 class RAGLogEntry(BaseModel):
     """Data model that captures all request metrics across the app."""
@@ -42,6 +45,21 @@ class RAGLogEntry(BaseModel):
     user_feedback: int | None = None
     feedback_notes: str | None = None
 
+    @property
+    def total_prompt_tokens(self) -> int:
+        return sum(m.prompt_tokens for m in self.models_used)
+
+    @property
+    def total_completion_tokens(self) -> int:
+        return sum(m.completion_tokens for m in self.models_used)
+
+    @property
+    def total_tokens(self) -> int:
+        return sum(
+            (m.total_tokens or (m.prompt_tokens + m.completion_tokens))
+            for m in self.models_used
+        )
+
 
 class RAGTelemetryHandler(BaseCallbackHandler):
     """
@@ -57,9 +75,25 @@ class RAGTelemetryHandler(BaseCallbackHandler):
             StageLatency(stage_name=stage_name, duration_ms=round(float(duration_ms), 3))
         )
 
-    def record_model(self, stage: str, model_name: str) -> None:
+    def record_model(
+        self,
+        stage: str,
+        model_name: str,
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
+        total_tokens: int = 0,
+    ) -> None:
         if model_name:
-            self.log_entry.models_used.append(ModelUsage(stage=stage, model_name=model_name))
+            resolved_total = total_tokens or (prompt_tokens + completion_tokens)
+            self.log_entry.models_used.append(
+                ModelUsage(
+                    stage=stage,
+                    model_name=model_name,
+                    prompt_tokens=int(prompt_tokens or 0),
+                    completion_tokens=int(completion_tokens or 0),
+                    total_tokens=int(resolved_total or 0),
+                )
+            )
 
     def on_chain_start(self, serialized: Dict[str, Any], inputs: Dict[str, Any], run_id: uuid.UUID, **kwargs: Any) -> Any:
         self._start_times[str(run_id)] = time.perf_counter()

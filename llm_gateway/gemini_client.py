@@ -18,6 +18,7 @@ from retrieval.models import (
     EmbeddingResponse,
     RerankRequest,
     RerankResult,
+    TokenUsage,
     VisionRequest,
     VisionResponse,
 )
@@ -69,7 +70,19 @@ class GeminiClient:
                     contents=contents,
                     config=config,
                 )
-                return ChatResponse(content=resp.text or "", raw=resp, model=model_name)
+                usage = None
+                um = getattr(resp, "usage_metadata", None)
+                if um is not None:
+                    p_tok = int(getattr(um, "prompt_token_count", 0) or 0)
+                    c_tok = int(getattr(um, "candidates_token_count", 0) or 0)
+                    t_tok = int(getattr(um, "total_token_count", 0) or (p_tok + c_tok))
+                    if p_tok or c_tok or t_tok:
+                        usage = TokenUsage(
+                            prompt_tokens=p_tok,
+                            completion_tokens=c_tok,
+                            total_tokens=t_tok,
+                        )
+                return ChatResponse(content=resp.text or "", raw=resp, model=model_name, usage=usage)
             except Exception as e:
                 last_err = e
                 time.sleep(2 ** attempt)

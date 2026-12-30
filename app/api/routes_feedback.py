@@ -5,6 +5,7 @@ from app.core.auth import get_auth_context
 from app.core.rate_limit import enforce_rate_limit
 from config.settings import global_config
 from evaluation.metrics_store import MetricsStore, build_metrics_store
+from observability.metrics import metrics_registry
 from schemas.api import AuthContext, FeedbackRequest
 from shared.security import redact_pii
 
@@ -29,6 +30,7 @@ async def feedback_endpoint(
         if (request.notes and global_config.enable_pii_redaction)
         else request.notes
     )
+    metrics_registry.record_feedback(auth.tenant_id, request.feedback)
     background_tasks.add_task(
         store.update_feedback,
         request_id=request.request_id,

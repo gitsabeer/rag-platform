@@ -87,3 +87,45 @@ class DeleteDocumentResponse(BaseModel):
     tenant_id: str
     deleted_chunks: int
     message: str
+
+
+class AccessedChunkAudit(BaseModel):
+    doc_id: str = ""
+    chunk_id: str = ""
+    source: str = ""
+    page: Optional[int] = None
+    score: Optional[float] = None
+
+
+class AuditLogEntry(BaseModel):
+    request_id: str
+    timestamp: str
+    tenant_id: str
+    user_id: str
+    query: str
+    accessed_chunks: List[AccessedChunkAudit] = Field(default_factory=list)
+    models_used: List[str] = Field(default_factory=list)
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    total_latency_ms: Optional[float] = None
+    user_feedback: Optional[int] = None
+
+
+class AuditLogResponse(BaseModel):
+    tenant_id: str
+    total_entries: int
+    entries: List[AuditLogEntry] = Field(default_factory=list)
+
+
+class TenantUsageSummary(BaseModel):
+    tenant_id: str
+    total_requests: int
+    prompt_tokens: int
+    completion_tokens: int
+    total_tokens: int
+    tokens_by_model: Dict[str, int] = Field(default_factory=dict)
+    p50_latency_ms: Dict[str, float] = Field(default_factory=dict)
+    p95_latency_ms: Dict[str, float] = Field(default_factory=dict)
+    positive_feedback: int = 0
+    negative_feedback: int = 0

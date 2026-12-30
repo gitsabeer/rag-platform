@@ -13,6 +13,7 @@ from retrieval.models import (
     ChatResponse,
     EmbeddingRequest,
     EmbeddingResponse,
+    TokenUsage,
     VisionRequest,
     VisionResponse,
 )
@@ -72,10 +73,23 @@ class LocalOllamaClient:
         content = data.get("message", {}).get("content", "")
         used_model = data.get("model", model_name)
 
+        p_tok = int(data.get("prompt_eval_count") or 0)
+        c_tok = int(data.get("eval_count") or 0)
+        usage = (
+            TokenUsage(
+                prompt_tokens=p_tok,
+                completion_tokens=c_tok,
+                total_tokens=p_tok + c_tok,
+            )
+            if (p_tok or c_tok)
+            else None
+        )
+
         return ChatResponse(
             content=content,
             raw=data,
             model=used_model,
+            usage=usage,
         )
 
     def stream_chat(self, req: ChatRequest) -> Iterator[str]:

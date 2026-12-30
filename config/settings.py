@@ -112,6 +112,10 @@ class GlobalConfig(BaseSettings):
     database_url: str = ""  # e.g. postgresql://rag:rag@localhost:5432/rag_metrics
     postgres_pool_min_size: int = 1
     postgres_pool_max_size: int = 10
+    enable_prometheus_metrics: bool = True
+    otel_enabled: bool = False
+    otel_service_name: str = "rag-platform"
+    otel_exporter_otlp_endpoint: str = ""  # e.g. http://localhost:4318/v1/traces
     # local_embedding_model is already defined above
 
     @property

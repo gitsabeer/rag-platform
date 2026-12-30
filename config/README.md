@@ -124,6 +124,10 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 | `database_url` | `DATABASE_URL` | `""` | PostgreSQL connection string (e.g. `postgresql://rag:rag@localhost:5432/rag_metrics`) used when `METRICS_STORE_BACKEND=postgres`. |
 | `postgres_pool_min_size` | `POSTGRES_POOL_MIN_SIZE` | `1` | Minimum connections in `PostgresMetricsStore` pool. |
 | `postgres_pool_max_size` | `POSTGRES_POOL_MAX_SIZE` | `10` | Maximum connections in `PostgresMetricsStore` pool. |
+| `enable_prometheus_metrics` | `ENABLE_PROMETHEUS_METRICS` | `True` | Expose Prometheus text metrics at `GET /metrics`. |
+| `otel_enabled` | `OTEL_ENABLED` | `False` | Bootstrap OpenTelemetry SDK + OTLP trace exporter on FastAPI startup. |
+| `otel_service_name` | `OTEL_SERVICE_NAME` | `"rag-platform"` | OpenTelemetry `service.name` resource attribute. |
+| `otel_exporter_otlp_endpoint` | `OTEL_EXPORTER_OTLP_ENDPOINT` | `""` | OTLP HTTP trace collector endpoint (e.g., `http://localhost:4318/v1/traces`). |
 
 ---
 

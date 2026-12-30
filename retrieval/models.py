@@ -100,10 +100,17 @@ class ChatRequest(BaseModel):
     metadata: Dict[str, Any] = {}
 
 
+class TokenUsage(BaseModel):
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+
+
 class ChatResponse(BaseModel):
     content: str
     raw: Any
     model: str
+    usage: Optional[TokenUsage] = None
 
 
 class EmbeddingRequest(BaseModel):

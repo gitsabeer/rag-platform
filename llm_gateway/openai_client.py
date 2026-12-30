@@ -2,6 +2,7 @@ from retrieval.models import (
     ChatRequest, ChatResponse, 
     EmbeddingRequest, EmbeddingResponse, 
     RerankRequest, RerankResult, ChatMessage,
+    TokenUsage,
     VisionRequest, VisionResponse,
 )
 
@@ -50,7 +51,19 @@ class OpenAIClient:
             try:
                 resp = self._client.chat.completions.create(**kwargs)
                 content = resp.choices[0].message.content or ""
-                return ChatResponse(content=content, raw=resp, model=model)
+                usage = None
+                raw_usage = getattr(resp, "usage", None)
+                if raw_usage is not None:
+                    p_tok = int(getattr(raw_usage, "prompt_tokens", 0) or 0)
+                    c_tok = int(getattr(raw_usage, "completion_tokens", 0) or 0)
+                    t_tok = int(getattr(raw_usage, "total_tokens", 0) or (p_tok + c_tok))
+                    if p_tok or c_tok or t_tok:
+                        usage = TokenUsage(
+                            prompt_tokens=p_tok,
+                            completion_tokens=c_tok,
+                            total_tokens=t_tok,
+                        )
+                return ChatResponse(content=content, raw=resp, model=model, usage=usage)
             except Exception as e:
                 last_err = e
                 time.sleep(2 ** attempt)
