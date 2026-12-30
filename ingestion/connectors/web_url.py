@@ -77,7 +77,9 @@ class WebURLConnector:
         self.timeout = timeout
 
         self.session = session if session is not None else requests.Session()
-        default_headers = {"User-Agent": "RAG-Platform-Crawler/1.0"}
+        default_headers = {
+            "User-Agent": "RAGPlatform/1.0 (https://github.com/gitsabeer/rag-platform)",
+        }
         if headers:
             default_headers.update(headers)
         if hasattr(self.session, "headers") and isinstance(self.session.headers, dict):

@@ -73,7 +73,10 @@ class RestAPIConnector:
         self.timeout = timeout
 
         self.session = session if session is not None else requests.Session()
-        req_headers: Dict[str, str] = {"Accept": "application/json"}
+        req_headers: Dict[str, str] = {
+            "Accept": "application/json",
+            "User-Agent": "RAGPlatform/1.0 (https://github.com/gitsabeer/rag-platform)",
+        }
         if bearer_token:
             req_headers["Authorization"] = f"Bearer {bearer_token}"
         if api_key:
