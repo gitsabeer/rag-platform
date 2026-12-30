@@ -89,25 +89,46 @@ class HybridRetriever:
 
         filters = {**base_filters, **acl_filter}
 
-        # 1. Embed query (with Redis/Valkey or in-memory cache)
-        embedding, cache_hit = self._get_query_embedding(req.query)
+        strategy = getattr(req, "strategy", "hybrid") or "hybrid"
+        cache_hit = False
+        vector_hits: List[Dict[str, Any]] = []
+        bm25_hits: List[Dict[str, Any]] = []
 
-        # 2. Concurrent Vector + BM25 search
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            vec_future = executor.submit(
-                self.vector_client.search,
-                embedding,
-                req.vector_k,
-                filters=filters,
-            )
-            bm25_future = executor.submit(
-                self.bm25_client.search,
+        if strategy == "bm25":
+            # Exact keyword / identifier lookup: skip query embedding + KNN roundtrip
+            bm25_hits = self.bm25_client.search(
                 req.query,
                 req.bm25_k,
                 filters=filters,
             )
-            vector_hits = vec_future.result()
-            bm25_hits = bm25_future.result()
+        elif strategy == "vector":
+            # Semantic-only search: skip BM25 roundtrip
+            embedding, cache_hit = self._get_query_embedding(req.query)
+            vector_hits = self.vector_client.search(
+                embedding,
+                req.vector_k,
+                filters=filters,
+            )
+        else:
+            # 1. Embed query (with Redis/Valkey or in-memory cache)
+            embedding, cache_hit = self._get_query_embedding(req.query)
+
+            # 2. Concurrent Vector + BM25 search
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                vec_future = executor.submit(
+                    self.vector_client.search,
+                    embedding,
+                    req.vector_k,
+                    filters=filters,
+                )
+                bm25_future = executor.submit(
+                    self.bm25_client.search,
+                    req.query,
+                    req.bm25_k,
+                    filters=filters,
+                )
+                vector_hits = vec_future.result()
+                bm25_hits = bm25_future.result()
 
         # 3. Merge + dedupe via Reciprocal Rank Fusion (scale-invariant)
         merged, debug_merge = self._merge_and_dedupe(vector_hits, bm25_hits)
@@ -127,6 +148,7 @@ class HybridRetriever:
         )
 
         debug = {
+            "strategy": strategy,
             "embedding_cache": {
                 "backend": getattr(self.embedding_cache, "backend_name", "custom"),
                 "hit": cache_hit,

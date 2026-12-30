@@ -33,6 +33,8 @@ class GlobalConfig(BaseSettings):
     dedupe_similarity_threshold: float = 0.90  # Near-duplicate chunk suppression threshold (1.0 exact only)
     enable_confidence_gate: bool = True  # Short-circuit / fallback when retrieval confidence is below threshold
     min_retrieval_confidence: float = 0.15  # Minimum retrieval confidence required before LLM generation
+    enable_agentic_orchestrator: bool = True  # Enable dynamic search strategy selection & multi-step reasoning
+    agent_max_steps: int = 3  # Maximum sub-query hops in multi-step agentic retrieval
 
     # Embedding Cache (Self-hosted Redis/Valkey or in-memory LRU+TTL)
     embedding_cache_backend: str = "redis"  # options: "redis", "memory", "none"

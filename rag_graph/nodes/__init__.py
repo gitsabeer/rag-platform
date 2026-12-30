@@ -5,3 +5,5 @@ from .self_check import self_check_node
 from .fallback_logic import fallback_logic_node
 from .classify_intent import classify_intent_node
 from .rewrite_query import rewrite_query_node
+from .select_strategy import select_strategy_node
+from .multi_step_agent import multi_step_retrieve_node

@@ -8,8 +8,10 @@ from rag_graph.nodes import (
     classify_intent_node,
     fallback_logic_node,
     generate_answer_node,
+    multi_step_retrieve_node,
     retrieve_context_node,
     rewrite_query_node,
+    select_strategy_node,
     self_check_node,
 )
 from rag_graph.prompts import PromptRegistry
@@ -153,7 +155,12 @@ def build_rag_graph(
 
     workflow.add_node("classify_intent", lambda state: classify_intent_node(state, llm_gateway, prompt_registry))
     workflow.add_node("rewrite_query", lambda state: rewrite_query_node(state, llm_gateway, prompt_registry))
+    workflow.add_node("select_strategy", select_strategy_node)
     workflow.add_node("retrieve_context", lambda state: retrieve_context_node(state, retriever))
+    workflow.add_node(
+        "multi_step_retrieve",
+        lambda state: multi_step_retrieve_node(state, llm_gateway, retriever),
+    )
     workflow.add_node(
         "confidence_gate",
         lambda state: _confidence_gate_node(
@@ -187,23 +194,34 @@ def build_rag_graph(
         },
     )
 
-    workflow.add_edge("rewrite_query", "retrieve_context")
+    workflow.add_edge("rewrite_query", "select_strategy")
+    workflow.add_conditional_edges(
+        "select_strategy",
+        lambda state: (
+            "multi_step_retrieve"
+            if state.get("search_strategy") == "multi_hop"
+            else "retrieve_context"
+        ),
+        {
+            "multi_step_retrieve": "multi_step_retrieve",
+            "retrieve_context": "retrieve_context",
+        },
+    )
     workflow.add_edge("summarize", END)
     workflow.add_edge("tool_use", END)
     workflow.add_edge("confidence_gate", END)
 
-    workflow.add_conditional_edges(
-        "retrieve_context",
-        lambda state: (
-            "confidence_gate"
-            if should_gate_confidence(state, threshold=min_confidence)
-            else "build_prompt"
-        ),
-        {
-            "confidence_gate": "confidence_gate",
-            "build_prompt": "build_prompt",
-        },
+    _gate_route = lambda state: (
+        "confidence_gate"
+        if should_gate_confidence(state, threshold=min_confidence)
+        else "build_prompt"
     )
+    _gate_map = {
+        "confidence_gate": "confidence_gate",
+        "build_prompt": "build_prompt",
+    }
+    workflow.add_conditional_edges("retrieve_context", _gate_route, _gate_map)
+    workflow.add_conditional_edges("multi_step_retrieve", _gate_route, _gate_map)
 
     workflow.add_edge("build_prompt", "generate_answer")
     workflow.add_edge("generate_answer", "self_check")

@@ -38,8 +38,10 @@ from rag_graph.graph_builder import DEFAULT_ABSTENTION_MESSAGE, should_gate_conf
 from rag_graph.nodes import (
     build_prompt_node,
     classify_intent_node,
+    multi_step_retrieve_node,
     retrieve_context_node,
     rewrite_query_node,
+    select_strategy_node,
 )
 from rag_graph.prompts import PromptRegistry
 from retrieval.hybrid_retriever import HybridRetriever
@@ -334,7 +336,15 @@ async def chat_stream_endpoint(
         )
         state.update(rewrite_update)
 
-        retrieval_update = await run_in_threadpool(retrieve_context_node, state, retriever)
+        strategy_update = select_strategy_node(state)
+        state.update(strategy_update)
+
+        if state.get("search_strategy") == "multi_hop":
+            retrieval_update = await run_in_threadpool(
+                multi_step_retrieve_node, state, llm_gateway, retriever
+            )
+        else:
+            retrieval_update = await run_in_threadpool(retrieve_context_node, state, retriever)
         state.update(retrieval_update)
 
         confidence = float(state.get("retrieval_confidence", 0.0))
@@ -420,6 +430,7 @@ async def chat_stream_endpoint(
                 "session_id": session_id,
                 "intent": state.get("intent", "qa"),
                 "rewritten_query": state.get("rewritten_query", query),
+                "search_strategy": state.get("search_strategy", "hybrid"),
                 "confidence": confidence,
                 "sources": sources,
                 "citations": citations,

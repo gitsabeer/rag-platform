@@ -20,6 +20,10 @@ class RAGState(TypedDict, total=False):
     intent: str
     intent_reasoning: str
     intent_confidence: float
+    search_strategy: str  # "hybrid" | "vector" | "bm25" | "multi_hop"
+    strategy_reasoning: str
+    plan: List[str]
+    agent_steps: List[Dict[str, Any]]
     retrieved_chunks: List[Dict[str, Any]]
     retrieval_confidence: float
     confidence_gated: bool

@@ -1,9 +1,5 @@
 
-from typing import Any
-from pydantic import BaseModel
-
-
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel
 
 class RawDocument(BaseModel):
@@ -62,6 +58,7 @@ class RetrieveRequest(BaseModel):
     top_k: int = 5
     vector_k: int = 20
     bm25_k: int = 20
+    strategy: Literal["hybrid", "vector", "bm25"] = "hybrid"
 
 
 class RetrievedChunk(BaseModel):

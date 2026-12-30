@@ -22,6 +22,7 @@ Automated unit and API integration tests powered by `pytest`.
 | `test_phase_c_observability.py` | Real token usage extraction across Gemini/OpenAI/Ollama, Prometheus `GET /metrics` registry & exposition format, `GET /audit/logs` (user/doc/since filters & JWT isolation), `GET /audit/usage` (per-tenant tokens & P50/P95 latencies), and `configure_otel` bootstrap. |
 | `test_phase_d_eval_and_worker.py` | LLM-as-a-judge evaluation & CI regression gates in `ragas_runner.py`, `RedisStreamIngestionQueue` (XGROUP/XADD/XREADGROUP/XACK/DLQ), `process_stream_batch` worker processing + DLQ routing, and end-to-end `POST /ingest/upload` with `async_ingest=true`. |
 | `test_connectors_and_archival.py` | `WebURLConnector` same-host crawling, read-only `SQLConnector` (SQLite + DDL/DML rejection), paginated `RestAPIConnector`, `LocalObjectStore` & `S3ObjectStore` archival, `GET /ingest/documents/{doc_id}/download` with JWT isolation, and `batch_ingest` `--source url\|sql\|api` routing. |
+| `test_agentic_orchestrator.py` | Dynamic search strategy selector (`bm25`, `vector`, `hybrid`, `multi_hop`), `HybridRetriever` strategy execution, multi-step `plan → retrieve → reason → refine` loop (with weak-hop refinement & fallback decomposition), and end-to-end multi-hop LangGraph synthesis. |
 
 ---
 

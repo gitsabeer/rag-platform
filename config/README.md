@@ -61,6 +61,8 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 | `dedupe_similarity_threshold` | `DEDUPE_SIMILARITY_THRESHOLD` | `0.90` | Token Jaccard threshold for suppressing near-duplicate chunks (`1.0` exact-only). |
 | `enable_confidence_gate` | `ENABLE_CONFIDENCE_GATE` | `True` | Short-circuit / abstain (or run fallback hook) when retrieval confidence is below threshold. |
 | `min_retrieval_confidence` | `MIN_RETRIEVAL_CONFIDENCE` | `0.15` | Minimum retrieval confidence required before invoking LLM generation. |
+| `enable_agentic_orchestrator` | `ENABLE_AGENTIC_ORCHESTRATOR` | `True` | Enable dynamic search strategy selection (`hybrid`/`vector`/`bm25`/`multi_hop`) and multi-step reasoning. |
+| `agent_max_steps` | `AGENT_MAX_STEPS` | `3` | Maximum sub-query hops in the multi-step agentic retrieval loop. |
 | `embedding_cache_backend` | `EMBEDDING_CACHE_BACKEND` | `"redis"` | Query embedding cache backend: `"redis"` (Valkey/Redis with automatic in-memory fallback), `"memory"`, or `"none"`. |
 | `redis_url` | `REDIS_URL` | `"redis://localhost:6379/0"` | Self-hosted Redis / Valkey connection URL. |
 | `embedding_cache_ttl_seconds` | `EMBEDDING_CACHE_TTL_SECONDS` | `3600` | TTL (seconds) for cached query embeddings. |

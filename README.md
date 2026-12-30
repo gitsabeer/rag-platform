@@ -178,7 +178,6 @@ python -m evaluation.ragas_runner logs/eval_dataset.jsonl --output logs/eval_rep
 ## Remaining Roadmap
 
 - **Retrieval:** Optional semantic query-result caching and Cohere Rerank provider option.
-- **Orchestration:** Dynamic search strategy selector and multi-step agentic reasoning loop.
 - **Cloud IaC:** Terraform / Helm / OpenShift deployment manifests in `infra/` once target cloud is chosen.
 
 ---

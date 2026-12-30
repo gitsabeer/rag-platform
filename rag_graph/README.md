@@ -17,10 +17,14 @@ flowchart TD
     summarize --> END_NODE([END])
     tool_use --> END_NODE
 
-    rewrite_query --> retrieve_context
+    rewrite_query --> select_strategy["select_strategy<br/>(hybrid | vector | bm25 | multi_hop)"]
+    select_strategy -- "hybrid / vector / bm25" --> retrieve_context
+    select_strategy -- "multi_hop" --> multi_step_retrieve["multi_step_retrieve<br/>(plan -> retrieve -> reason -> refine)"]
     retrieve_context -- "low confidence / no chunks" --> confidence_gate["confidence_gate<br/>(abstain or fallback tool)"]
+    multi_step_retrieve -- "low confidence / no chunks" --> confidence_gate
     confidence_gate --> END_NODE
     retrieve_context -- "confidence >= threshold" --> build_prompt
+    multi_step_retrieve -- "confidence >= threshold" --> build_prompt
     build_prompt --> generate_answer
     generate_answer --> self_check
 
@@ -70,6 +74,8 @@ rag_graph/
 | `filters`, `top_k` | `Dict[str, Any]` / `int` | Caller | Additional retrieval filters and top-K override. |
 | `intent`, `intent_reasoning`, `intent_confidence` | `str` / `str` / `float` | `classify_intent` | Classified intent (`qa`, `search`, `summarize`, `tool`), rationale, and confidence. |
 | `rewritten_query` | `str` | `rewrite_query`, `fallback` | Retrieval-optimized query. |
+| `search_strategy`, `strategy_reasoning` | `str` / `str` | `select_strategy` | Selected search mode (`hybrid`, `vector`, `bm25`, or `multi_hop`) and rationale. |
+| `plan`, `agent_steps` | `List[str]` / `List[Dict]` | `multi_step_retrieve` | Decomposed sub-queries and per-hop execution/refinement telemetry. |
 | `retrieved_chunks`, `retrieval_confidence`, `confidence_gated` | `List[Dict]` / `float` / `bool` | `retrieve_context`, `confidence_gate` | Filtered `RetrievedChunk` dicts, retrieval confidence score, and whether confidence gating triggered. |
 | `prompt`, `context_blocks`, `citations`, `citations_map` | `str` / `List` / `Dict` | `build_prompt` | Final prompt with numbered `[DOCUMENT N]` blocks and citation metadata. |
 | `answer`, `raw_completion` | `str` / `Any` | `generate_answer`, `summarize`, `tool_use` | Generated response and raw LLM gateway response object. |
@@ -83,7 +89,8 @@ rag_graph/
 
 1. **`classify_intent_node`** — Prompts the LLM with `intent_classifier` (`use_case="intent_classification"`) and safely extracts JSON `{intent, confidence, reasoning}`. Defaults to `"qa"` on parse error.
 2. **`rewrite_query_node`** — Preserves exact user wording and acronyms on standalone first-turn queries (saving an LLM call); runs history-aware coreference rewriting via `query_rewrite` when `chat_history` is present.
-3. **`retrieve_context_node`** — Wraps `HybridRetriever.retrieve()` with `trace_stage("retrieval")` and records `debug["stage_latencies"]["retrieval"]`.
+3. **`select_strategy_node`** — Deterministically selects the optimal search strategy (`bm25` for exact codes/quotes, `vector` for broad conceptual questions, `multi_hop` for comparative/multi-question prompts, `hybrid` default) with zero extra LLM calls.
+4. **`retrieve_context_node` / `multi_step_retrieve_node`** — Executes single-hop (`hybrid` / `vector` / `bm25`) or multi-step agentic (`plan → retrieve → reason → refine`) retrieval, merging deduplicated chunks across hops and recording retrieval latency.
 4. **`confidence_gate` (`should_gate_confidence`)** — Short-circuits generation when `ENABLE_CONFIDENCE_GATE=true` and `retrieval_confidence < MIN_RETRIEVAL_CONFIDENCE` (or no chunks survive filtering), returning `"Not found in the provided context."` (or invoking an optional `low_confidence_fallback` tool) without wasting LLM calls.
 5. **`build_prompt_node`** — Formats `[DOCUMENT N]` citation blocks (preserving accurate `source` and `page` metadata), returns serialized `citations`, and formats `context_fusion` (or `summary_enrich` when `intent == "summarize"`).
 6. **`generate_answer_node`** — Wraps `llm_gateway.chat(..., use_case="rag_answer")` with `trace_stage("llm_generation")` and records latency and model name in `debug`.

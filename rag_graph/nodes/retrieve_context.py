@@ -18,6 +18,9 @@ def retrieve_context_node(state: RAGState, retriever: HybridRetriever) -> Dict[s
     existing_debug = dict(state.get("debug") or {})
     stage_latencies = dict(existing_debug.get("stage_latencies") or {})
 
+    raw_strategy = state.get("search_strategy", "hybrid")
+    resolved_strategy = raw_strategy if raw_strategy in {"hybrid", "vector", "bm25"} else "hybrid"
+
     req = RetrieveRequest(
         query=query,
         filters=state.get("filters", {}),
@@ -25,6 +28,7 @@ def retrieve_context_node(state: RAGState, retriever: HybridRetriever) -> Dict[s
         user_groups=state.get("user_groups", []),
         tenant_id=state.get("tenant_id"),
         top_k=state.get("top_k", global_config.default_top_k),
+        strategy=resolved_strategy,
     )
 
     try:
