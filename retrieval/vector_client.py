@@ -23,3 +23,14 @@ class VectorClient:
 
     def search(self, embedding: List[float], k: int, filters: Dict[str, Any] | None = None):
         return self._client.search(embedding, k, filters)
+
+    def delete_by_doc_id(self, doc_id: str, tenant_id: str) -> int:
+        return self._client.delete_by_doc_id(doc_id=doc_id, tenant_id=tenant_id)
+
+    def list_documents(
+        self,
+        tenant_id: str,
+        subject: str | None = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        return self._client.list_documents(tenant_id=tenant_id, subject=subject, limit=limit)

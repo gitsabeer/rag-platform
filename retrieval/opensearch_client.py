@@ -305,6 +305,116 @@ class OpenSearchClient(BaseRetrievalClient):
         helpers.bulk(self.client, actions, refresh=False)
 
     # ---------------------------------------------------------
+    # DOCUMENT LIFECYCLE (LIST / DELETE)
+    # ---------------------------------------------------------
+    def delete_by_doc_id(self, doc_id: str, tenant_id: str) -> int:
+        """
+        Deletes all chunks matching (tenant_id, doc_id) in this OpenSearch index.
+        """
+        if not self.client.indices.exists(index=self.index_name):
+            return 0
+        body = {
+            "query": {
+                "bool": {
+                    "filter": [
+                        {"term": {"tenant_id": tenant_id}},
+                        {"term": {"doc_id": doc_id}},
+                    ]
+                }
+            }
+        }
+        resp = self.client.delete_by_query(
+            index=self.index_name,
+            body=body,
+            refresh=True,
+        )
+        deleted = int(resp.get("deleted", 0)) if isinstance(resp, dict) else 0
+        logger.info(
+            f"OpenSearch deleted {deleted} record(s) for doc_id='{doc_id}', tenant='{tenant_id}' in '{self.index_name}'."
+        )
+        return deleted
+
+    def list_documents(
+        self,
+        tenant_id: str,
+        subject: Optional[str] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        """
+        Lists unique indexed documents for a tenant using OpenSearch terms + top_hits aggregation
+        (excluding vector embeddings for low payload overhead).
+        """
+        if not self.client.indices.exists(index=self.index_name):
+            return []
+
+        filter_clauses: List[Dict[str, Any]] = [{"term": {"tenant_id": tenant_id}}]
+        if subject:
+            filter_clauses.append({"term": {"metadata.subject.keyword": subject}})
+
+        def _run_agg(clauses: List[Dict[str, Any]]):
+            body = {
+                "size": 0,
+                "query": {"bool": {"filter": clauses}},
+                "aggs": {
+                    "by_doc": {
+                        "terms": {"field": "doc_id", "size": limit},
+                        "aggs": {
+                            "sample": {
+                                "top_hits": {
+                                    "size": 1,
+                                    "_source": {"excludes": ["embedding", "text"]},
+                                }
+                            }
+                        },
+                    }
+                },
+            }
+            return self.client.search(index=self.index_name, body=body)
+
+        resp = _run_agg(filter_clauses)
+        buckets = (
+            (resp.get("aggregations") or {}).get("by_doc", {}).get("buckets", [])
+            if isinstance(resp, dict)
+            else []
+        )
+        # Fallback if metadata.subject was mapped as plain keyword (no .keyword subfield)
+        if subject and not buckets:
+            alt_clauses = [
+                {"term": {"tenant_id": tenant_id}},
+                {"term": {"metadata.subject": subject}},
+            ]
+            resp = _run_agg(alt_clauses)
+            buckets = (
+                (resp.get("aggregations") or {}).get("by_doc", {}).get("buckets", [])
+                if isinstance(resp, dict)
+                else []
+            )
+
+        documents: List[Dict[str, Any]] = []
+        for b in buckets:
+            doc_id = str(b.get("key", ""))
+            chunk_count = int(b.get("doc_count", 0))
+            sample_hits = (b.get("sample") or {}).get("hits", {}).get("hits", [])
+            src = sample_hits[0].get("_source", {}) if sample_hits else {}
+            meta = self._normalize_hit_metadata(src)
+            documents.append(
+                {
+                    "doc_id": doc_id,
+                    "chunk_count": chunk_count,
+                    "filename": str(meta.get("filename") or doc_id.rsplit("/", 1)[-1]),
+                    "title": str(meta.get("title") or meta.get("filename") or doc_id),
+                    "subject": str(meta.get("subject") or "general"),
+                    "doc_type": str(meta.get("doc_type") or "text"),
+                    "source": str(meta.get("source") or "unknown"),
+                    "visibility": str(meta.get("visibility") or "tenant"),
+                    "version": str(meta.get("version") or "v1"),
+                }
+            )
+
+        documents.sort(key=lambda d: (d["subject"], d["doc_id"]))
+        return documents
+
+    # ---------------------------------------------------------
     # FILTER CONVERSION
     # ---------------------------------------------------------
     def _convert_filters(self, filters: Optional[Dict[str, Any]]):

@@ -52,8 +52,17 @@ def process_change_event(
     Returns the number of chunks indexed (0 for deleted/unsupported files).
     """
     if event.event_type == "deleted":
-        logger.info(f"Received delete event for doc_id='{event.doc_id}' (tenant='{event.tenant_id}').")
-        return 0
+        deleted_total = 0
+        if hasattr(vector_client, "delete_by_doc_id"):
+            deleted_total = int(vector_client.delete_by_doc_id(event.doc_id, event.tenant_id))
+        if bm25_client is not None and hasattr(bm25_client, "delete_by_doc_id"):
+            bm25_client.delete_by_doc_id(event.doc_id, event.tenant_id)
+        if metadata_client is not None and hasattr(metadata_client, "delete_by_doc_id"):
+            metadata_client.delete_by_doc_id(event.doc_id, event.tenant_id)
+        logger.info(
+            f"Deleted {deleted_total} chunk(s) for doc_id='{event.doc_id}' (tenant='{event.tenant_id}')."
+        )
+        return deleted_total
 
     path = Path(event.uri)
     if not path.is_file():

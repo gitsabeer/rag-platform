@@ -18,6 +18,7 @@ Automated unit and API integration tests powered by `pytest`.
 | `test_streaming_memory.py` | Multi-tenant `InMemoryConversationStore` & `RedisConversationStore`, history-aware `rewrite_query` & `build_prompt`, `stream_chat` across Gemini/OpenAI/Ollama/`LLMGateway`, multi-turn `/chat`, `DELETE /sessions/{session_id}`, and `POST /chat/stream` SSE events. |
 | `test_upload_and_ui.py` | Built-in Web Chat UI (`GET /`), `GET /ingest/supported-types`, `POST /ingest/upload` Markdown & Vision LLM image indexing, file extension/empty/size validation, and JWT tenant isolation on upload. |
 | `test_phase_a_quality.py` | Section/title/`parent_id` propagation in `semantic_chunk`, structured `enrich_metadata` extraction, low-signal chunk filtering & near-duplicate suppression in `HybridRetriever`, and confidence gating in `rag_graph` & `POST /chat/stream`. |
+| `test_phase_b_lifecycle.py` | `OpenSearchClient` & `WeaviateClient` `delete_by_doc_id`/`list_documents`, real `watch_changes` deletion across stores, `GET /ingest/documents` & `DELETE /ingest/documents/{doc_id:path}` (including JWT tenant isolation), and `batch_ingest` `--source s3\|confluence\|notion` routing. |
 
 ---
 

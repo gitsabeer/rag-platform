@@ -35,3 +35,21 @@ class BaseRetrievalClient(ABC):
         """
         Bulk index multiple documents for keyword search.
         """
+
+    def delete_by_doc_id(self, doc_id: str, tenant_id: str) -> int:
+        """
+        Delete all indexed chunks belonging to (tenant_id, doc_id).
+        Returns the number of deleted chunk records.
+        """
+        raise NotImplementedError("delete_by_doc_id is not implemented for this client.")
+
+    def list_documents(
+        self,
+        tenant_id: str,
+        subject: Optional[str] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        """
+        List indexed documents (aggregated by doc_id) for a tenant.
+        """
+        raise NotImplementedError("list_documents is not implemented for this client.")

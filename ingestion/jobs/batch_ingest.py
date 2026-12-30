@@ -5,10 +5,13 @@ CLI/cron job to ingest sources
 import argparse
 import os
 import sys
-from typing import Any
+from typing import Any, Iterable, Optional
 
 from config.settings import global_config
+from ingestion.connectors.confluence import ConfluenceConnector
 from ingestion.connectors.filesystem import load_from_directory
+from ingestion.connectors.notion import NotionConnector
+from ingestion.connectors.s3 import S3Connector
 from ingestion.parsers.dispatcher import parse_document
 from ingestion.chunking.semantic_chunker import semantic_chunk
 from ingestion.enrichment.metadata_enricher import enrich_metadata
@@ -23,6 +26,7 @@ from llm_gateway.router import LLMGateway
 from retrieval.base import BaseRetrievalClient
 from retrieval.bm25_client import BM25Client
 from retrieval.factory import RetrievalFactory
+from retrieval.models import RawDocument
 from retrieval.vector_client import VectorClient
 from shared.logger_util import get_logger
 
@@ -65,8 +69,75 @@ def build_llm_gateway() -> LLMGateway:
     )
 
 
+def load_documents_for_source(
+    source: str,
+    tenant_id: str = global_config.default_tenant_id,
+    docs_root: Optional[str] = None,
+    s3_bucket: Optional[str] = None,
+    s3_prefix: str = "",
+    s3_region: Optional[str] = None,
+    s3_endpoint_url: Optional[str] = None,
+    confluence_url: Optional[str] = None,
+    confluence_space: Optional[str] = None,
+    confluence_cql: Optional[str] = None,
+    confluence_email: Optional[str] = None,
+    confluence_token: Optional[str] = None,
+    confluence_bearer: Optional[str] = None,
+    notion_token: Optional[str] = None,
+    notion_database_id: Optional[str] = None,
+    notion_query: str = "",
+) -> Iterable[RawDocument]:
+    """Loads RawDocuments from the requested connector source (filesystem, s3, confluence, notion)."""
+    src = (source or "filesystem").strip().lower()
+
+    if src == "filesystem":
+        if not docs_root or not os.path.exists(docs_root):
+            raise ValueError(f"Filesystem source requires an existing docs_root path (got: {docs_root!r}).")
+        return load_from_directory(docs_root, tenant_id=tenant_id)
+
+    if src == "s3":
+        if not s3_bucket:
+            raise ValueError("S3 source requires --s3_bucket.")
+        connector = S3Connector(
+            bucket=s3_bucket,
+            prefix=s3_prefix or "",
+            region_name=s3_region,
+            endpoint_url=s3_endpoint_url,
+            tenant_id=tenant_id,
+        )
+        return connector.load_documents()
+
+    if src == "confluence":
+        base_url = confluence_url or os.getenv("CONFLUENCE_URL", "")
+        if not base_url:
+            raise ValueError("Confluence source requires --confluence_url or CONFLUENCE_URL.")
+        connector = ConfluenceConnector(
+            base_url=base_url,
+            email=confluence_email or os.getenv("CONFLUENCE_EMAIL"),
+            api_token=confluence_token or os.getenv("CONFLUENCE_API_TOKEN"),
+            bearer_token=confluence_bearer or os.getenv("CONFLUENCE_BEARER_TOKEN"),
+            tenant_id=tenant_id,
+        )
+        if confluence_cql:
+            return connector.fetch_by_cql(confluence_cql)
+        if confluence_space:
+            return connector.fetch_space_pages(confluence_space)
+        raise ValueError("Confluence source requires --confluence_space or --confluence_cql.")
+
+    if src == "notion":
+        token = notion_token or os.getenv("NOTION_API_TOKEN", "")
+        if not token:
+            raise ValueError("Notion source requires --notion_token or NOTION_API_TOKEN.")
+        connector = NotionConnector(api_token=token, tenant_id=tenant_id)
+        if notion_database_id:
+            return connector.fetch_database(notion_database_id)
+        return connector.search_pages(query=notion_query or "")
+
+    raise ValueError(f"Unsupported ingestion source '{source}'. Expected: filesystem, s3, confluence, notion.")
+
+
 def run_batch_ingest(
-    root_dir: str,
+    root_dir: Optional[str],
     llm_gateway: LLMGateway,
     embedding_client: Any,
     vector_client: VectorClient,
@@ -76,20 +147,26 @@ def run_batch_ingest(
     add_summary: bool = True,
     skip_bm25: bool = False,
     skip_metadata: bool = False,
+    raw_docs: Optional[Iterable[RawDocument]] = None,
 ):
     """
-    Parsing: Files -> RawDocument -> ParsedDocument
+    Parsing: Files/Connectors -> RawDocument -> ParsedDocument
     Chunking: ParsedDocument -> List of Chunk objects
     Enrichment: Add summaries/metadata to Chunk objects
     Storage (The "Write" phase):
     vector_indexer.py -> VectorClient.upsert() -> DATABASE WRITE
     metadata_indexer.py -> OpenSearchClient.metadata_bulk_index() -> DATABASE WRITE
     """
-    logger.info(f"Starting batch ingestion from '{root_dir}' (tenant_id={tenant_id})")
+    source_label = root_dir or "connector"
+    logger.info(f"Starting batch ingestion from '{source_label}' (tenant_id={tenant_id})")
 
-    raw_docs = list(load_from_directory(root_dir, tenant_id=tenant_id))
+    loaded_docs = (
+        list(raw_docs)
+        if raw_docs is not None
+        else list(load_from_directory(root_dir or ".", tenant_id=tenant_id))
+    )
     parsed_docs = [
-        d for d in (parse_document(r, llm_gateway=llm_gateway) for r in raw_docs)
+        d for d in (parse_document(r, llm_gateway=llm_gateway) for r in loaded_docs)
         if d is not None
     ]
 
@@ -100,8 +177,8 @@ def run_batch_ingest(
             all_chunks.append(ch)
 
     if not all_chunks:
-        logger.warning(f"No supported documents/chunks found in '{root_dir}'. Nothing to index.")
-        return
+        logger.warning(f"No supported documents/chunks found in '{source_label}'. Nothing to index.")
+        return 0
 
     logger.info(f"Prepared {len(all_chunks)} chunks from {len(parsed_docs)} documents.")
 
@@ -120,11 +197,42 @@ def run_batch_ingest(
         index_metadata(all_chunks, metadata_client)
 
     logger.info(f"Batch ingestion completed successfully ({len(all_chunks)} chunks indexed).")
+    return len(all_chunks)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Batch ingest documents.")
-    parser.add_argument("docs_root", type=str, help="Root directory containing documents to ingest.")
+    parser = argparse.ArgumentParser(description="Batch ingest documents from filesystem, S3, Confluence, or Notion.")
+    parser.add_argument(
+        "docs_root",
+        nargs="?",
+        default=None,
+        type=str,
+        help="Root directory containing documents to ingest (required when --source filesystem).",
+    )
+    parser.add_argument(
+        "--source",
+        default="filesystem",
+        type=str,
+        choices=["filesystem", "s3", "confluence", "notion"],
+        help="Document connector source (default: filesystem).",
+    )
+    # S3 connector options
+    parser.add_argument("--s3_bucket", default=None, type=str, help="S3 bucket name (for --source s3).")
+    parser.add_argument("--s3_prefix", default="", type=str, help="S3 key prefix (for --source s3).")
+    parser.add_argument("--s3_region", default=None, type=str, help="AWS region (for --source s3).")
+    parser.add_argument("--s3_endpoint_url", default=None, type=str, help="Custom S3/MinIO endpoint URL.")
+    # Confluence connector options
+    parser.add_argument("--confluence_url", default=None, type=str, help="Confluence base URL.")
+    parser.add_argument("--confluence_space", default=None, type=str, help="Confluence space key.")
+    parser.add_argument("--confluence_cql", default=None, type=str, help="Confluence CQL query.")
+    parser.add_argument("--confluence_email", default=None, type=str, help="Confluence email (or CONFLUENCE_EMAIL).")
+    parser.add_argument("--confluence_token", default=None, type=str, help="Confluence API token (or CONFLUENCE_API_TOKEN).")
+    parser.add_argument("--confluence_bearer", default=None, type=str, help="Confluence Bearer PAT (or CONFLUENCE_BEARER_TOKEN).")
+    # Notion connector options
+    parser.add_argument("--notion_token", default=None, type=str, help="Notion integration token (or NOTION_API_TOKEN).")
+    parser.add_argument("--notion_database_id", default=None, type=str, help="Notion database ID to ingest.")
+    parser.add_argument("--notion_query", default="", type=str, help="Optional Notion search query when not using --notion_database_id.")
+
     parser.add_argument(
         "--vector_provider",
         default=global_config.vector_db_provider,
@@ -162,9 +270,29 @@ def main():
     )
     args = parser.parse_args()
 
-    if not args.docs_root or not os.path.exists(args.docs_root):
-        print("\n[ERROR] Please provide a valid folder name for 'docs_root'.")
-        print(f"Path not found: {args.docs_root}")
+    try:
+        raw_docs = list(
+            load_documents_for_source(
+                source=args.source,
+                tenant_id=args.tenant_id,
+                docs_root=args.docs_root,
+                s3_bucket=args.s3_bucket,
+                s3_prefix=args.s3_prefix,
+                s3_region=args.s3_region,
+                s3_endpoint_url=args.s3_endpoint_url,
+                confluence_url=args.confluence_url,
+                confluence_space=args.confluence_space,
+                confluence_cql=args.confluence_cql,
+                confluence_email=args.confluence_email,
+                confluence_token=args.confluence_token,
+                confluence_bearer=args.confluence_bearer,
+                notion_token=args.notion_token,
+                notion_database_id=args.notion_database_id,
+                notion_query=args.notion_query,
+            )
+        )
+    except ValueError as exc:
+        print(f"\n[ERROR] {exc}")
         parser.print_help()
         sys.exit(1)
 
@@ -185,7 +313,7 @@ def main():
     )
 
     run_batch_ingest(
-        root_dir=args.docs_root,
+        root_dir=args.docs_root or f"{args.source}",
         llm_gateway=llm_gateway,
         embedding_client=embedding_client,
         vector_client=vector_client,
@@ -195,6 +323,7 @@ def main():
         add_summary=not args.skip_summary,
         skip_bm25=skip_bm25,
         skip_metadata=args.skip_metadata,
+        raw_docs=raw_docs,
     )
 
 

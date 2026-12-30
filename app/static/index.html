@@ -1059,6 +1059,17 @@
         <div class="recent-uploads" id="recentUploads"></div>
       </div>
 
+      <!-- Indexed Documents card -->
+      <div class="card">
+        <div class="card-title">
+          <span id="docsCardTitle">Indexed Documents</span>
+          <button class="btn btn-sm" id="refreshDocsBtn" title="Refresh indexed documents">↻</button>
+        </div>
+        <div class="recent-uploads" id="indexedDocsList" style="max-height:170px;">
+          <div class="recent-meta" style="padding:4px 2px;">Loading documents…</div>
+        </div>
+      </div>
+
       <div class="sidebar-footer">
         <a href="/docs" target="_blank" rel="noopener">API Docs (Swagger)</a>
         <a href="/health" target="_blank" rel="noopener">/health</a>
@@ -1164,6 +1175,9 @@
       const uploadBtn = $("uploadBtn");
       const uploadStatus = $("uploadStatus");
       const recentUploads = $("recentUploads");
+      const docsCardTitle = $("docsCardTitle");
+      const refreshDocsBtn = $("refreshDocsBtn");
+      const indexedDocsList = $("indexedDocsList");
 
       const menuBtn = $("menuBtn");
       const tenantBadge = $("tenantBadge");
@@ -1724,9 +1738,81 @@
 
           fileInput.value = "";
           handleSelectedFile(null);
+          loadIndexedDocuments();
         } catch (err) {
           setUploadStatus("error", err.message || "Upload failed");
           uploadBtn.disabled = false;
+        }
+      }
+
+      async function loadIndexedDocuments() {
+        if (!indexedDocsList) return;
+        const params = new URLSearchParams();
+        params.set("tenant_id", getTenantId());
+        if (subjectFilter.value) params.set("subject", subjectFilter.value);
+
+        try {
+          const resp = await fetch(`/ingest/documents?${params.toString()}`, {
+            headers: buildAuthHeaders(),
+          });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const data = await resp.json();
+          const docs = Array.isArray(data.documents) ? data.documents : [];
+          docsCardTitle.textContent = `Indexed Documents (${docs.length})`;
+
+          if (!docs.length) {
+            indexedDocsList.innerHTML =
+              '<div class="recent-meta" style="padding:4px 2px;">No documents indexed for this filter.</div>';
+            return;
+          }
+
+          indexedDocsList.innerHTML = "";
+          docs.forEach((doc) => {
+            const row = document.createElement("div");
+            row.className = "recent-item";
+            row.innerHTML = `
+              <span class="recent-name" title="${escapeHtml(doc.doc_id)} (${escapeHtml(doc.doc_type)})">${escapeHtml(doc.filename)}</span>
+              <span style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <span class="recent-meta">${escapeHtml(doc.subject)} · ${doc.chunk_count}ch</span>
+                <button type="button" class="btn btn-sm btn-danger doc-del-btn" data-doc-id="${escapeHtml(doc.doc_id)}" title="Delete document" style="padding:2px 6px;font-size:11px;">✕</button>
+              </span>
+            `;
+            indexedDocsList.appendChild(row);
+          });
+
+          // Populate any custom subjects discovered in index
+          docs.forEach((doc) => {
+            if (doc.subject && ![...subjectFilter.options].some((o) => o.value === doc.subject)) {
+              const opt = document.createElement("option");
+              opt.value = doc.subject;
+              opt.textContent = doc.subject;
+              subjectFilter.appendChild(opt);
+            }
+          });
+        } catch {
+          indexedDocsList.innerHTML =
+            '<div class="recent-meta" style="padding:4px 2px;">Unable to load document list.</div>';
+        }
+      }
+
+      async function deleteIndexedDocument(docId) {
+        if (!docId) return;
+        if (!confirm(`Delete '${docId}' from tenant '${getTenantId()}'?`)) return;
+        const encoded = docId.split("/").map(encodeURIComponent).join("/");
+        try {
+          const resp = await fetch(
+            `/ingest/documents/${encoded}?tenant_id=${encodeURIComponent(getTenantId())}`,
+            {
+              method: "DELETE",
+              headers: buildAuthHeaders(),
+            }
+          );
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+          setUploadStatus("success", data.message || `Deleted '${docId}'.`);
+          loadIndexedDocuments();
+        } catch (err) {
+          setUploadStatus("error", err.message || "Delete failed");
         }
       }
 
@@ -1783,8 +1869,21 @@
       });
 
       tenantInput.addEventListener("input", updateHeaderBadges);
-      subjectFilter.addEventListener("change", updateHeaderBadges);
+      tenantInput.addEventListener("change", loadIndexedDocuments);
+      subjectFilter.addEventListener("change", () => {
+        updateHeaderBadges();
+        loadIndexedDocuments();
+      });
       streamToggle.addEventListener("change", updateHeaderBadges);
+
+      if (refreshDocsBtn) refreshDocsBtn.addEventListener("click", loadIndexedDocuments);
+      if (indexedDocsList) {
+        indexedDocsList.addEventListener("click", (e) => {
+          const btn = e.target.closest(".doc-del-btn");
+          if (!btn) return;
+          deleteIndexedDocument(btn.getAttribute("data-doc-id"));
+        });
+      }
 
       menuBtn.addEventListener("click", () => sidebar.classList.toggle("open"));
       chatScroll.addEventListener("click", () => sidebar.classList.remove("open"));
@@ -1818,6 +1917,7 @@
       updateHeaderBadges();
       checkReadiness();
       loadSupportedTypes();
+      loadIndexedDocuments();
       setInterval(checkReadiness, 30000);
     })();
   </script>

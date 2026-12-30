@@ -60,3 +60,30 @@ class UploadResponse(BaseModel):
     doc_type: str
     chunks_indexed: int
     message: str
+
+
+class IndexedDocumentSummary(BaseModel):
+    doc_id: str
+    chunk_count: int
+    filename: str
+    title: str
+    subject: str = "general"
+    doc_type: str = "text"
+    source: str = "unknown"
+    visibility: str = "tenant"
+    version: str = "v1"
+
+
+class DocumentListResponse(BaseModel):
+    tenant_id: str
+    subject: Optional[str] = None
+    total_documents: int
+    documents: List[IndexedDocumentSummary] = Field(default_factory=list)
+
+
+class DeleteDocumentResponse(BaseModel):
+    status: str = "deleted"
+    doc_id: str
+    tenant_id: str
+    deleted_chunks: int
+    message: str

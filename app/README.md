@@ -37,6 +37,8 @@ app/
 | `DELETE` | `/sessions/{session_id}` | — | JSON status object | Clears multi-turn conversation history for the authenticated tenant + `session_id`. |
 | `GET` | `/ingest/supported-types` | — | JSON object | Returns supported file extensions and `max_upload_size_mb`. |
 | `POST` | `/ingest/upload` | `multipart/form-data` (`file`, `subject`, `visibility`, `add_summary`, `tenant_id`) | `UploadResponse` | Validates extension & size, enforces tenant isolation & rate limits, parses (including Vision LLM for images), chunks, embeds, and indexes directly into vector/BM25/metadata stores. |
+| `GET` | `/ingest/documents` | Query: `subject`, `tenant_id`, `limit` | `DocumentListResponse` | Lists indexed documents (aggregated by `doc_id` with chunk count, subject, `doc_type`) scoped to the authenticated tenant. |
+| `DELETE` | `/ingest/documents/{doc_id}` | Query: `tenant_id` | `DeleteDocumentResponse` | Deletes all chunks for `(tenant_id, doc_id)` across vector, BM25, and metadata stores (supports slash paths like `finance/pricing.md` and enforces JWT tenant isolation). |
 | `POST` | `/rag/query` | `APIChatRequest` | Graph state dict | Mounted via `app/api/routes_rag.py` with `AuthContext`, guardrails, and threadpool execution. |
 | `POST` | `/feedback` | `FeedbackRequest` | JSON status object | Mounted via `app/api/routes_feedback.py`; PII-redacts notes and updates `MetricsStore` asynchronously. |
 

@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from app.api.routes_rag import get_llm_gateway
@@ -28,7 +28,13 @@ from ingestion.parsers.dispatcher import parse_document
 from llm_gateway.router import LLMGateway
 from retrieval.factory import RetrievalFactory
 from retrieval.models import RawDocument
-from schemas.api import AuthContext, UploadResponse
+from schemas.api import (
+    AuthContext,
+    DeleteDocumentResponse,
+    DocumentListResponse,
+    IndexedDocumentSummary,
+    UploadResponse,
+)
 from shared.logger_util import get_logger
 
 logger = get_logger(__name__)
@@ -178,4 +184,100 @@ async def upload_document(
         doc_type=doc_type,
         chunks_indexed=chunks_indexed,
         message=f"Indexed {chunks_indexed} chunk(s) from '{raw_filename}' under subject '{resolved_subject}'.",
+    )
+
+
+def _resolve_tenant(tenant_id: Optional[str], auth: AuthContext) -> str:
+    if auth.auth_method == "jwt":
+        return auth.tenant_id
+    return tenant_id or auth.tenant_id
+
+
+def _delete_document_across_stores(
+    doc_id: str,
+    tenant_id: str,
+    clients: dict[str, Any],
+) -> int:
+    deleted = 0
+    vector_client = clients.get("vector_client")
+    if vector_client is not None and hasattr(vector_client, "delete_by_doc_id"):
+        deleted = int(vector_client.delete_by_doc_id(doc_id=doc_id, tenant_id=tenant_id))
+
+    bm25_client = clients.get("bm25_client")
+    if bm25_client is not None and hasattr(bm25_client, "delete_by_doc_id"):
+        bm25_client.delete_by_doc_id(doc_id=doc_id, tenant_id=tenant_id)
+
+    metadata_client = clients.get("metadata_client")
+    if metadata_client is not None and hasattr(metadata_client, "delete_by_doc_id"):
+        metadata_client.delete_by_doc_id(doc_id=doc_id, tenant_id=tenant_id)
+
+    return deleted
+
+
+@ingest_router.get("/documents", response_model=DocumentListResponse)
+async def list_indexed_documents(
+    subject: Optional[str] = Query(default=None),
+    tenant_id: Optional[str] = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=1000),
+    auth: AuthContext = Depends(get_auth_context),
+    _rate_limit=Depends(enforce_rate_limit),
+    clients: dict[str, Any] = Depends(get_ingest_clients),
+):
+    """
+    Lists indexed documents for the authenticated tenant (optionally filtered by subject).
+    """
+    resolved_tenant = _resolve_tenant(tenant_id, auth)
+    resolved_subject = subject.strip().lower() if subject and subject.strip() else None
+
+    vector_client = clients.get("vector_client")
+    raw_docs = await run_in_threadpool(
+        vector_client.list_documents,
+        resolved_tenant,
+        resolved_subject,
+        limit,
+    )
+    docs = [IndexedDocumentSummary(**d) for d in raw_docs]
+    return DocumentListResponse(
+        tenant_id=resolved_tenant,
+        subject=resolved_subject,
+        total_documents=len(docs),
+        documents=docs,
+    )
+
+
+@ingest_router.delete("/documents/{doc_id:path}", response_model=DeleteDocumentResponse)
+async def delete_indexed_document(
+    doc_id: str,
+    tenant_id: Optional[str] = Query(default=None),
+    auth: AuthContext = Depends(get_auth_context),
+    _rate_limit=Depends(enforce_rate_limit),
+    clients: dict[str, Any] = Depends(get_ingest_clients),
+):
+    """
+    Deletes all indexed chunks belonging to (tenant_id, doc_id) across vector, BM25, and metadata stores.
+    """
+    cleaned_doc_id = (doc_id or "").strip().lstrip("/")
+    if not cleaned_doc_id:
+        raise GuardrailViolationError("Document ID must not be empty.")
+
+    resolved_tenant = _resolve_tenant(tenant_id, auth)
+    deleted_chunks = await run_in_threadpool(
+        _delete_document_across_stores,
+        cleaned_doc_id,
+        resolved_tenant,
+        clients,
+    )
+    logger.info(
+        f"Deleted doc_id='{cleaned_doc_id}' ({deleted_chunks} chunk(s)) for tenant='{resolved_tenant}'"
+    )
+    return DeleteDocumentResponse(
+        status="deleted",
+        doc_id=cleaned_doc_id,
+        tenant_id=resolved_tenant,
+        deleted_chunks=deleted_chunks,
+        message=(
+            f"Deleted {deleted_chunks} chunk(s) for '{cleaned_doc_id}'."
+            if deleted_chunks > 0
+            else f"No chunks found for '{cleaned_doc_id}' in tenant '{resolved_tenant}'."
+        ),
     )

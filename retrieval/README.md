@@ -41,16 +41,18 @@ Executes the multi-stage online retrieval pipeline for a `RetrieveRequest`:
 
 ### Backend Clients & Factory
 
-- **`BaseRetrievalClient` (`base.py`):** Abstract contract requiring `search`, `upsert`, `index`, and `bulk_index`.
+- **`BaseRetrievalClient` (`base.py`):** Abstract contract requiring `search`, `upsert`, `index`, and `bulk_index`, plus lifecycle hooks `delete_by_doc_id` and `list_documents`.
 - **`RetrievalFactory` (`factory.py`):** Singleton factory caching one underlying client per `provider:index_name` pair. Exposes `get_vector_client()`, `get_bm25_client()`, and `get_metadata_client()`.
 - **`OpenSearchClient` (`opensearch_client.py`):**
   - Auto-creates indices on initialization: KNN HNSW (dimension auto-resolved via `global_config.resolved_embedding_dimension`, `space_type="cosinesimil"`, `engine="lucene"`) with structured `{"type": "object", "enabled": True}` metadata mapping, or lightweight keyword mappings for `"metadata"` indices.
   - Enforces TLS verification on `https://` URLs via `global_config.opensearch_verify_certs` and validates embedding dimensions before `upsert`.
   - Uses `opensearchpy.helpers.bulk` for `upsert`, `bulk_index`, and `metadata_bulk_index`.
+  - Implements `delete_by_doc_id(doc_id, tenant_id)` (`delete_by_query` with `refresh=True`) and `list_documents(tenant_id, subject, limit)` (fast `terms` + `top_hits` aggregation excluding vector embeddings).
   - Translates `$or`, `$and`, and `$in` ACL filter dicts into OpenSearch `bool` / `term` / `terms` DSL queries.
 - **`WeaviateClient` (`weaviate_client.py`):**
   - Connects to Weaviate Cloud (`weaviate_api_key` set) or local Docker (`weaviate_host` / `weaviate_port` / `weaviate_grpc_port`), or accepts an injected client for testing.
   - Uses Weaviate v4 `batch.add_object(properties=..., uuid=..., vector=...)` with JSON-serialized extra metadata parsed back into structured dicts on search.
+  - Implements `delete_by_doc_id(doc_id, tenant_id)` (`collection.data.delete_many`) and `list_documents(tenant_id, subject, limit)`.
   - Recursively translates `$or`, `$and`, and `$in` ACL filters into Weaviate `Filter.any_of` / `Filter.all_of` / `contains_any`.
 
 ### Reranking (`reranker.py`, `bge_reranker.py`)

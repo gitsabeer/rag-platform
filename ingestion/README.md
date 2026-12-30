@@ -67,20 +67,25 @@ flowchart LR
 
 | File | Status | Description |
 | :--- | :--- | :--- |
-| `batch_ingest.py` | Implemented | CLI (`run_batch_ingest` + `main`) running load → parse → chunk → enrich → optional summarize → vector/BM25/metadata index. Skips initializing BM25/metadata clients when skipped via flags. |
+| `batch_ingest.py` | Implemented | Multi-source CLI (`--source filesystem\|s3\|confluence\|notion`) running load → parse → chunk → enrich → optional summarize → vector/BM25/metadata index. Skips initializing BM25/metadata clients when skipped via flags. |
 | `reindex.py` | Implemented | Tenant reindex CLI with optional `--purge` (OpenSearch `delete_by_query` for `tenant_id`) before re-running `run_batch_ingest`. |
-| `watch_changes.py` | Implemented | Incremental ingestion via `DocumentChangeEvent`, `process_change_event(...)`, SHA-256 diffing (`scan_changed_files`), and polling `watch_directory(...)` (ready to connect to Kafka/Service Bus). |
+| `watch_changes.py` | Implemented | Incremental ingestion via `DocumentChangeEvent`, `process_change_event(...)` (including real `delete_by_doc_id` across vector/BM25/metadata stores), SHA-256 diffing (`scan_changed_files`), and polling `watch_directory(...)`. |
 
 ---
 
 ## CLI Usage
 
 ```bash
-# Batch ingest
+# Batch ingest from local directory
 python -m ingestion.jobs.batch_ingest ./path/to/documents \
   --vector_provider opensearch \
   --bm25_provider opensearch \
   --tenant_id default
+
+# Batch ingest from S3, Confluence, or Notion
+python -m ingestion.jobs.batch_ingest --source s3 --s3_bucket my-bucket --s3_prefix docs/ --tenant_id acme
+python -m ingestion.jobs.batch_ingest --source confluence --confluence_url https://org.atlassian.net/wiki --confluence_space ENG --tenant_id acme
+python -m ingestion.jobs.batch_ingest --source notion --notion_database_id <db-id> --tenant_id acme
 
 # Purge and reindex a tenant
 python -m ingestion.jobs.reindex ./path/to/documents --tenant_id default --purge

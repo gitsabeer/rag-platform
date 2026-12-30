@@ -201,6 +201,67 @@ class WeaviateClient(BaseRetrievalClient):
         return hits
 
     # -----------------------------
+    # DOCUMENT LIFECYCLE (LIST / DELETE)
+    # -----------------------------
+    def delete_by_doc_id(self, doc_id: str, tenant_id: str) -> int:
+        """Deletes all objects matching (tenant_id, doc_id) in the Weaviate collection."""
+        collection = self.client.collections.get(self.index_name)
+        where = wvc.query.Filter.all_of(
+            [
+                wvc.query.Filter.by_property("tenant_id").equal(tenant_id),
+                wvc.query.Filter.by_property("doc_id").equal(doc_id),
+            ]
+        )
+        resp = collection.data.delete_many(where=where)
+        deleted = int(getattr(resp, "successful", None) or getattr(resp, "matches", 0) or 0)
+        logger.info(
+            f"Weaviate deleted {deleted} record(s) for doc_id='{doc_id}', tenant='{tenant_id}' in '{self.index_name}'."
+        )
+        return deleted
+
+    def list_documents(
+        self,
+        tenant_id: str,
+        subject: Optional[str] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        """Lists unique indexed documents for a tenant by aggregating fetched Weaviate objects."""
+        collection = self.client.collections.get(self.index_name)
+        weaviate_filter = wvc.query.Filter.by_property("tenant_id").equal(tenant_id)
+        response = collection.query.fetch_objects(
+            filters=weaviate_filter,
+            limit=max(limit * 10, 1000),
+        )
+
+        by_doc: Dict[str, Dict[str, Any]] = {}
+        for obj in getattr(response, "objects", []) or []:
+            props = getattr(obj, "properties", None) or {}
+            doc_id = str(props.get("doc_id", ""))
+            if not doc_id:
+                continue
+            meta = self._build_hit_metadata(props)
+            doc_subject = str(meta.get("subject") or "general")
+            if subject and doc_subject != subject:
+                continue
+
+            if doc_id not in by_doc:
+                by_doc[doc_id] = {
+                    "doc_id": doc_id,
+                    "chunk_count": 0,
+                    "filename": str(meta.get("filename") or doc_id.rsplit("/", 1)[-1]),
+                    "title": str(meta.get("title") or meta.get("filename") or doc_id),
+                    "subject": doc_subject,
+                    "doc_type": str(meta.get("doc_type") or "text"),
+                    "source": str(meta.get("source") or "unknown"),
+                    "visibility": str(meta.get("visibility") or "tenant"),
+                    "version": str(meta.get("version") or "v1"),
+                }
+            by_doc[doc_id]["chunk_count"] += 1
+
+        docs = sorted(by_doc.values(), key=lambda d: (d["subject"], d["doc_id"]))
+        return docs[:limit]
+
+    # -----------------------------
     # RECURSIVE FILTER CONVERSION
     # -----------------------------
     def _convert_filters(self, filters: Dict[str, Any] | None):
