@@ -90,6 +90,43 @@ class DeleteDocumentResponse(BaseModel):
     message: str
 
 
+class URLIngestRequest(BaseModel):
+    urls: List[str] = Field(min_length=1)
+    subject: str = "web"
+    visibility: str = "tenant"
+    max_depth: int = Field(default=0, ge=0, le=2)
+    max_pages: int = Field(default=10, ge=1, le=50)
+    same_host_only: bool = True
+    add_summary: bool = False
+    tenant_id: Optional[str] = None
+
+
+class APIIngestRequest(BaseModel):
+    endpoint_url: str
+    items_path: Optional[str] = None
+    next_page_path: Optional[str] = None
+    id_field: str = "id"
+    title_field: str = "title"
+    bearer_token: Optional[str] = None
+    api_key: Optional[str] = None
+    max_pages: int = Field(default=5, ge=1, le=25)
+    subject: str = "api"
+    visibility: str = "tenant"
+    add_summary: bool = False
+    tenant_id: Optional[str] = None
+
+
+class BatchIngestResponse(BaseModel):
+    status: str = "indexed"
+    source: str
+    tenant_id: str
+    subject: str
+    documents_indexed: int
+    chunks_indexed: int
+    doc_ids: List[str] = Field(default_factory=list)
+    message: str
+
+
 class AccessedChunkAudit(BaseModel):
     doc_id: str = ""
     chunk_id: str = ""

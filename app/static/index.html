@@ -354,6 +354,56 @@
       cursor: pointer;
     }
 
+    .ingest-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border-soft);
+    }
+
+    .ingest-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .ingest-tab:hover { color: var(--text); }
+    .ingest-tab.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .ingest-pane {
+      display: none;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .ingest-pane.active { display: flex; }
+
+    textarea.sidebar-textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      font-family: var(--font-sans);
+      resize: vertical;
+      min-height: 62px;
+      outline: none;
+    }
+    textarea.sidebar-textarea:focus { border-color: var(--accent); }
+
     .upload-status {
       font-size: 12px;
       border-radius: 8px;
@@ -1013,48 +1063,130 @@
         </div>
       </div>
 
-      <!-- Upload card -->
+      <!-- Ingest Data card (File / Web URL / REST API) -->
       <div class="card">
         <div class="card-title">
-          <span>Upload Document</span>
+          <span>Ingest Data</span>
           <span id="maxSizeLabel" style="font-weight:500;text-transform:none;">Max 25 MB</span>
         </div>
 
-        <div class="dropzone" id="dropzone">
-          <div class="dropzone-main">Drop a file here or click to browse</div>
-          <div class="dropzone-sub" id="supportedExtLabel">.pdf, .docx, .md, .html, .txt, .png, .jpg, .webp</div>
-          <div class="selected-file" id="selectedFileLabel"></div>
-          <input type="file" id="fileInput" hidden />
+        <div class="ingest-tabs" role="tablist">
+          <button type="button" class="ingest-tab active" data-tab="file">File</button>
+          <button type="button" class="ingest-tab" data-tab="url">Web URL</button>
+          <button type="button" class="ingest-tab" data-tab="api">REST API</button>
         </div>
 
-        <div class="row-2">
-          <div class="field">
-            <label for="uploadSubject">Subject Tag</label>
-            <input type="text" id="uploadSubject" list="subjectSuggestions" value="general" placeholder="e.g. hr" />
-            <datalist id="subjectSuggestions">
-              <option value="general"></option>
-              <option value="hr"></option>
-              <option value="finance"></option>
-              <option value="engineering"></option>
-              <option value="legal"></option>
-            </datalist>
+        <!-- Tab 1: File Upload -->
+        <div class="ingest-pane active" id="pane-file">
+          <div class="dropzone" id="dropzone">
+            <div class="dropzone-main">Drop a file here or click to browse</div>
+            <div class="dropzone-sub" id="supportedExtLabel">.pdf, .docx, .md, .html, .txt, .png, .jpg, .webp</div>
+            <div class="selected-file" id="selectedFileLabel"></div>
+            <input type="file" id="fileInput" hidden />
           </div>
-          <div class="field">
-            <label for="uploadVisibility">Visibility</label>
-            <select id="uploadVisibility">
-              <option value="tenant">Tenant</option>
-              <option value="public">Public</option>
-              <option value="restricted">Restricted</option>
-            </select>
+
+          <div class="row-2">
+            <div class="field">
+              <label for="uploadSubject">Subject Tag</label>
+              <input type="text" id="uploadSubject" list="subjectSuggestions" value="general" placeholder="e.g. hr" />
+              <datalist id="subjectSuggestions">
+                <option value="general"></option>
+                <option value="hr"></option>
+                <option value="finance"></option>
+                <option value="engineering"></option>
+                <option value="legal"></option>
+                <option value="web"></option>
+                <option value="api"></option>
+              </datalist>
+            </div>
+            <div class="field">
+              <label for="uploadVisibility">Visibility</label>
+              <select id="uploadVisibility">
+                <option value="tenant">Tenant</option>
+                <option value="public">Public</option>
+                <option value="restricted">Restricted</option>
+              </select>
+            </div>
           </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="summarizeCheckbox" />
+            <span>Generate LLM chunk summaries (slower)</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="asyncUploadCheckbox" />
+            <span>Queue asynchronously (Redis Streams worker)</span>
+          </label>
+
+          <button class="btn btn-primary" id="uploadBtn" disabled>Upload &amp; Index</button>
         </div>
 
-        <label class="checkbox-row">
-          <input type="checkbox" id="summarizeCheckbox" />
-          <span>Generate LLM chunk summaries (slower)</span>
-        </label>
+        <!-- Tab 2: Web URL Scraper -->
+        <div class="ingest-pane" id="pane-url">
+          <div class="field">
+            <label for="webUrlsInput">Page URL(s) — one per line or comma-separated</label>
+            <textarea class="sidebar-textarea" id="webUrlsInput" placeholder="https://en.wikipedia.org/wiki/Mohanlal"></textarea>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="webSubject">Subject Tag</label>
+              <input type="text" id="webSubject" list="subjectSuggestions" value="web" placeholder="web" />
+            </div>
+            <div class="field">
+              <label for="webMaxDepth">Crawl Depth</label>
+              <select id="webMaxDepth">
+                <option value="0" selected>0 (Exact URLs only)</option>
+                <option value="1">1 (Follow linked pages)</option>
+                <option value="2">2 (Deep crawl)</option>
+              </select>
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="webMaxPages">Max Pages</label>
+              <input type="text" id="webMaxPages" value="5" placeholder="5" />
+            </div>
+            <div class="field">
+              <label for="webVisibility">Visibility</label>
+              <select id="webVisibility">
+                <option value="tenant">Tenant</option>
+                <option value="public">Public</option>
+                <option value="restricted">Restricted</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary" id="scrapeUrlBtn">Scrape &amp; Index URL(s)</button>
+        </div>
 
-        <button class="btn btn-primary" id="uploadBtn" disabled>Upload &amp; Index</button>
+        <!-- Tab 3: REST API Ingestion -->
+        <div class="ingest-pane" id="pane-api">
+          <div class="field">
+            <label for="apiUrlInput">JSON Endpoint URL</label>
+            <input type="text" id="apiUrlInput" placeholder="https://en.wikipedia.org/api/rest_v1/page/summary/Mohanlal" />
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="apiItemsPath">Items Path (optional)</label>
+              <input type="text" id="apiItemsPath" placeholder="e.g. query.search" />
+            </div>
+            <div class="field">
+              <label for="apiSubject">Subject Tag</label>
+              <input type="text" id="apiSubject" list="subjectSuggestions" value="api" placeholder="api" />
+            </div>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="apiNextPath">Next Page Path (opt.)</label>
+              <input type="text" id="apiNextPath" placeholder="e.g. data.next" />
+            </div>
+            <div class="field">
+              <label for="apiBearerInput">Bearer Token (opt.)</label>
+              <input type="password" id="apiBearerInput" placeholder="Optional auth token" autocomplete="off" />
+            </div>
+          </div>
+          <button class="btn btn-primary" id="ingestApiBtn">Fetch &amp; Index API</button>
+        </div>
+
         <div class="upload-status" id="uploadStatus"></div>
         <div class="recent-uploads" id="recentUploads"></div>
       </div>
@@ -1172,7 +1304,20 @@
       const uploadSubject = $("uploadSubject");
       const uploadVisibility = $("uploadVisibility");
       const summarizeCheckbox = $("summarizeCheckbox");
+      const asyncUploadCheckbox = $("asyncUploadCheckbox");
       const uploadBtn = $("uploadBtn");
+      const webUrlsInput = $("webUrlsInput");
+      const webSubject = $("webSubject");
+      const webMaxDepth = $("webMaxDepth");
+      const webMaxPages = $("webMaxPages");
+      const webVisibility = $("webVisibility");
+      const scrapeUrlBtn = $("scrapeUrlBtn");
+      const apiUrlInput = $("apiUrlInput");
+      const apiItemsPath = $("apiItemsPath");
+      const apiNextPath = $("apiNextPath");
+      const apiSubject = $("apiSubject");
+      const apiBearerInput = $("apiBearerInput");
+      const ingestApiBtn = $("ingestApiBtn");
       const uploadStatus = $("uploadStatus");
       const recentUploads = $("recentUploads");
       const docsCardTitle = $("docsCardTitle");
@@ -1705,6 +1850,9 @@
         formData.append("subject", (uploadSubject.value || "general").trim() || "general");
         formData.append("visibility", uploadVisibility.value || "tenant");
         formData.append("add_summary", summarizeCheckbox.checked ? "true" : "false");
+        if (asyncUploadCheckbox && asyncUploadCheckbox.checked) {
+          formData.append("async_ingest", "true");
+        }
         formData.append("tenant_id", getTenantId());
 
         try {
@@ -1742,6 +1890,80 @@
         } catch (err) {
           setUploadStatus("error", err.message || "Upload failed");
           uploadBtn.disabled = false;
+        }
+      }
+
+      async function scrapeWebUrls() {
+        const raw = (webUrlsInput.value || "").trim();
+        const urls = raw
+          .split(/[\n,]+/)
+          .map((u) => u.trim())
+          .filter(Boolean);
+        if (!urls.length) {
+          setUploadStatus("error", "Please enter at least one HTTP/HTTPS URL.");
+          return;
+        }
+        scrapeUrlBtn.disabled = true;
+        setUploadStatus("info", `Scraping & indexing ${urls.length} URL(s)…`);
+
+        try {
+          const resp = await fetch("/ingest/url", {
+            method: "POST",
+            headers: buildAuthHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({
+              urls,
+              subject: (webSubject.value || "web").trim() || "web",
+              visibility: webVisibility.value || "tenant",
+              max_depth: parseInt(webMaxDepth.value || "0", 10) || 0,
+              max_pages: Math.max(1, Math.min(50, parseInt(webMaxPages.value || "5", 10) || 5)),
+              tenant_id: getTenantId(),
+            }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) {
+            throw new Error(data.detail || data.message || `Scrape failed (HTTP ${resp.status})`);
+          }
+          setUploadStatus("success", data.message || `Indexed ${data.documents_indexed} page(s).`);
+          loadIndexedDocuments();
+        } catch (err) {
+          setUploadStatus("error", err.message || "Web scraping failed");
+        } finally {
+          scrapeUrlBtn.disabled = false;
+        }
+      }
+
+      async function ingestRestApi() {
+        const endpointUrl = (apiUrlInput.value || "").trim();
+        if (!endpointUrl) {
+          setUploadStatus("error", "Please enter a REST API JSON endpoint URL.");
+          return;
+        }
+        ingestApiBtn.disabled = true;
+        setUploadStatus("info", "Fetching & indexing REST API records…");
+
+        try {
+          const resp = await fetch("/ingest/api", {
+            method: "POST",
+            headers: buildAuthHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({
+              endpoint_url: endpointUrl,
+              items_path: (apiItemsPath.value || "").trim() || null,
+              next_page_path: (apiNextPath.value || "").trim() || null,
+              bearer_token: (apiBearerInput.value || "").trim() || null,
+              subject: (apiSubject.value || "api").trim() || "api",
+              tenant_id: getTenantId(),
+            }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) {
+            throw new Error(data.detail || data.message || `API ingest failed (HTTP ${resp.status})`);
+          }
+          setUploadStatus("success", data.message || `Indexed ${data.documents_indexed} record(s).`);
+          loadIndexedDocuments();
+        } catch (err) {
+          setUploadStatus("error", err.message || "REST API ingestion failed");
+        } finally {
+          ingestApiBtn.disabled = false;
         }
       }
 
@@ -1912,6 +2134,20 @@
         }
       });
       uploadBtn.addEventListener("click", uploadSelectedFile);
+      if (scrapeUrlBtn) scrapeUrlBtn.addEventListener("click", scrapeWebUrls);
+      if (ingestApiBtn) ingestApiBtn.addEventListener("click", ingestRestApi);
+
+      document.querySelectorAll(".ingest-tab").forEach((tabBtn) => {
+        tabBtn.addEventListener("click", () => {
+          const target = tabBtn.getAttribute("data-tab");
+          document.querySelectorAll(".ingest-tab").forEach((b) =>
+            b.classList.toggle("active", b === tabBtn)
+          );
+          document.querySelectorAll(".ingest-pane").forEach((pane) =>
+            pane.classList.toggle("active", pane.id === `pane-${target}`)
+          );
+        });
+      });
 
       // Init
       updateHeaderBadges();

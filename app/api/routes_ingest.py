@@ -20,6 +20,8 @@ from app.core.rate_limit import enforce_rate_limit
 from config.settings import global_config
 from ingestion.chunking.semantic_chunker import semantic_chunk
 from ingestion.connectors.filesystem import SUPPORTED_EXTENSIONS
+from ingestion.connectors.rest_api import RestAPIConnector
+from ingestion.connectors.web_url import WebURLConnector
 from ingestion.enrichment.metadata_enricher import enrich_metadata
 from ingestion.enrichment.summarizer import add_summaries
 from ingestion.indexing.bm25_indexer import index_bm25
@@ -33,11 +35,14 @@ from llm_gateway.router import LLMGateway
 from retrieval.factory import RetrievalFactory
 from retrieval.models import RawDocument
 from schemas.api import (
+    APIIngestRequest,
     AuthContext,
+    BatchIngestResponse,
     DeleteDocumentResponse,
     DocumentListResponse,
     IndexedDocumentSummary,
     UploadResponse,
+    URLIngestRequest,
 )
 from shared.logger_util import get_logger
 
@@ -264,6 +269,159 @@ async def upload_document(
         doc_type=doc_type,
         chunks_indexed=chunks_indexed,
         message=f"Indexed {chunks_indexed} chunk(s) from '{raw_filename}' under subject '{resolved_subject}'.",
+    )
+
+
+def _ingest_raw_batch(
+    raw_docs: list[RawDocument],
+    llm_gateway: LLMGateway,
+    clients: dict[str, Any],
+    add_summary: bool,
+    object_store: ObjectStore,
+) -> tuple[int, int, list[str]]:
+    docs_indexed = 0
+    chunks_total = 0
+    doc_ids: list[str] = []
+    for raw_doc in raw_docs:
+        try:
+            n_chunks, _ = _ingest_single_document(
+                raw_doc=raw_doc,
+                llm_gateway=llm_gateway,
+                clients=clients,
+                add_summary=add_summary,
+                object_store=object_store,
+            )
+            docs_indexed += 1
+            chunks_total += n_chunks
+            doc_ids.append(raw_doc.doc_id)
+        except Exception as exc:
+            logger.warning(f"Skipping document '{raw_doc.doc_id}' during batch ingest: {exc}")
+    return docs_indexed, chunks_total, doc_ids
+
+
+@ingest_router.post("/url", response_model=BatchIngestResponse)
+async def ingest_web_urls(
+    request: URLIngestRequest,
+    auth: AuthContext = Depends(get_auth_context),
+    _rate_limit=Depends(enforce_rate_limit),
+    llm_gateway: LLMGateway = Depends(get_llm_gateway),
+    clients: dict[str, Any] = Depends(get_ingest_clients),
+    object_store: ObjectStore = Depends(get_object_store),
+):
+    """Scrapes one or more HTTP(S) web pages (with optional same-host crawl) and indexes them."""
+    cleaned_urls = [u.strip() for u in request.urls if u and u.strip()]
+    if not cleaned_urls:
+        raise GuardrailViolationError("Provide at least one valid HTTP/HTTPS URL.")
+
+    resolved_tenant = _resolve_tenant(request.tenant_id, auth)
+    resolved_subject = _sanitize_segment(request.subject.lower(), "web")
+    resolved_visibility = (
+        request.visibility if request.visibility in {"public", "tenant", "restricted"} else "tenant"
+    )
+
+    try:
+        connector = WebURLConnector(
+            urls=cleaned_urls,
+            tenant_id=resolved_tenant,
+            subject=resolved_subject,
+            visibility=resolved_visibility,
+            max_depth=request.max_depth,
+            max_pages=request.max_pages,
+            same_host_only=request.same_host_only,
+        )
+    except ValueError as exc:
+        raise GuardrailViolationError(str(exc)) from exc
+
+    raw_docs = await run_in_threadpool(lambda: list(connector.load_documents()))
+    if not raw_docs:
+        raise GuardrailViolationError("Unable to fetch any readable content from the provided URL(s).")
+
+    docs_indexed, chunks_total, doc_ids = await run_in_threadpool(
+        _ingest_raw_batch,
+        raw_docs,
+        llm_gateway,
+        clients,
+        request.add_summary,
+        object_store,
+    )
+    if docs_indexed == 0:
+        raise GuardrailViolationError("Fetched page(s) produced zero indexable chunks.")
+
+    return BatchIngestResponse(
+        status="indexed",
+        source="web",
+        tenant_id=resolved_tenant,
+        subject=resolved_subject,
+        documents_indexed=docs_indexed,
+        chunks_indexed=chunks_total,
+        doc_ids=doc_ids,
+        message=f"Scraped & indexed {docs_indexed} page(s) ({chunks_total} chunks) under subject '{resolved_subject}'.",
+    )
+
+
+@ingest_router.post("/api", response_model=BatchIngestResponse)
+async def ingest_rest_api(
+    request: APIIngestRequest,
+    auth: AuthContext = Depends(get_auth_context),
+    _rate_limit=Depends(enforce_rate_limit),
+    llm_gateway: LLMGateway = Depends(get_llm_gateway),
+    clients: dict[str, Any] = Depends(get_ingest_clients),
+    object_store: ObjectStore = Depends(get_object_store),
+):
+    """Fetches JSON records from a REST API endpoint and indexes them as Markdown documents."""
+    resolved_tenant = _resolve_tenant(request.tenant_id, auth)
+    resolved_subject = _sanitize_segment(request.subject.lower(), "api")
+    resolved_visibility = (
+        request.visibility if request.visibility in {"public", "tenant", "restricted"} else "tenant"
+    )
+
+    try:
+        connector = RestAPIConnector(
+            endpoint_url=request.endpoint_url,
+            items_path=request.items_path or None,
+            next_page_path=request.next_page_path or None,
+            id_field=request.id_field or "id",
+            title_field=request.title_field or "title",
+            bearer_token=request.bearer_token or None,
+            api_key=request.api_key or None,
+            max_pages=request.max_pages,
+            subject=resolved_subject,
+            tenant_id=resolved_tenant,
+            visibility=resolved_visibility,
+        )
+    except ValueError as exc:
+        raise GuardrailViolationError(str(exc)) from exc
+
+    try:
+        raw_docs = await run_in_threadpool(lambda: list(connector.load_documents()))
+    except Exception as exc:
+        raise GuardrailViolationError(f"REST API fetch failed: {exc}") from exc
+
+    if not raw_docs:
+        raise GuardrailViolationError(
+            f"REST API returned 0 items (check endpoint URL and items_path='{request.items_path or ''}')."
+        )
+
+    docs_indexed, chunks_total, doc_ids = await run_in_threadpool(
+        _ingest_raw_batch,
+        raw_docs,
+        llm_gateway,
+        clients,
+        request.add_summary,
+        object_store,
+    )
+    if docs_indexed == 0:
+        raise GuardrailViolationError("Fetched API record(s) produced zero indexable chunks.")
+
+    return BatchIngestResponse(
+        status="indexed",
+        source="api",
+        tenant_id=resolved_tenant,
+        subject=resolved_subject,
+        documents_indexed=docs_indexed,
+        chunks_indexed=chunks_total,
+        doc_ids=doc_ids,
+        message=f"Fetched & indexed {docs_indexed} API record(s) ({chunks_total} chunks) under subject '{resolved_subject}'.",
     )
 
 

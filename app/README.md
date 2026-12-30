@@ -37,6 +37,8 @@ app/
 | `DELETE` | `/sessions/{session_id}` | — | JSON status object | Clears multi-turn conversation history for the authenticated tenant + `session_id`. |
 | `GET` | `/ingest/supported-types` | — | JSON object | Returns supported file extensions and `max_upload_size_mb`. |
 | `POST` | `/ingest/upload` | `multipart/form-data` (`file`, `subject`, `visibility`, `add_summary`, `async_ingest`, `tenant_id`) | `UploadResponse` | Validates extension & size, enforces tenant isolation & rate limits; indexes synchronously or stages & enqueues onto Redis Streams (`status="queued"`, `job_id`) when `async_ingest=true`. |
+| `POST` | `/ingest/url` | `URLIngestRequest` (`urls`, `subject`, `max_depth`, `max_pages`) | `BatchIngestResponse` | Scrapes HTTP(S) web page(s) via `WebURLConnector`, archives raw/parsed copies, and indexes chunks into vector/BM25/metadata stores. |
+| `POST` | `/ingest/api` | `APIIngestRequest` (`endpoint_url`, `items_path`, `next_page_path`, `bearer_token`) | `BatchIngestResponse` | Fetches paginated JSON records via `RestAPIConnector`, archives raw/parsed copies, and indexes chunks. |
 | `GET` | `/ingest/documents` | Query: `subject`, `tenant_id`, `limit` | `DocumentListResponse` | Lists indexed documents (aggregated by `doc_id` with chunk count, subject, `doc_type`) scoped to the authenticated tenant. |
 | `GET` | `/ingest/documents/{doc_id}/download` | Query: `tenant_id` | Binary attachment | Downloads the archived raw document bytes from `ObjectStore` (`LocalObjectStore` or S3/MinIO) with strict JWT tenant isolation. |
 | `DELETE` | `/ingest/documents/{doc_id}` | Query: `tenant_id` | `DeleteDocumentResponse` | Deletes all chunks for `(tenant_id, doc_id)` across vector, BM25, metadata stores, and archived object storage. |
