@@ -17,6 +17,7 @@ Automated unit and API integration tests powered by `pytest`.
 | `test_rate_limit_cors.py` | Per-tenant `InMemoryRateLimiter` & `RedisRateLimiter` (fail-open + fallback), `X-RateLimit-*` & `429 Retry-After` responses on `/chat`, and FastAPI `CORSMiddleware` preflight verification. |
 | `test_streaming_memory.py` | Multi-tenant `InMemoryConversationStore` & `RedisConversationStore`, history-aware `rewrite_query` & `build_prompt`, `stream_chat` across Gemini/OpenAI/Ollama/`LLMGateway`, multi-turn `/chat`, `DELETE /sessions/{session_id}`, and `POST /chat/stream` SSE events. |
 | `test_upload_and_ui.py` | Built-in Web Chat UI (`GET /`), `GET /ingest/supported-types`, `POST /ingest/upload` Markdown & Vision LLM image indexing, file extension/empty/size validation, and JWT tenant isolation on upload. |
+| `test_phase_a_quality.py` | Section/title/`parent_id` propagation in `semantic_chunk`, structured `enrich_metadata` extraction, low-signal chunk filtering & near-duplicate suppression in `HybridRetriever`, and confidence gating in `rag_graph` & `POST /chat/stream`. |
 
 ---
 

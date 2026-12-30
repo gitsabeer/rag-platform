@@ -57,6 +57,10 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 | `local_embedding_model` | `LOCAL_EMBEDDING_MODEL` | `"BAAI/bge-small-en-v1.5"` | HuggingFace/FastEmbed model ID for local embeddings. |
 | `embedding_dimension` | `EMBEDDING_DIMENSION` | `None` (auto-inferred) | Explicit vector dimension override; when `None`, `resolved_embedding_dimension` infers it from the active embedding model (e.g., `384` for `bge-small-en-v1.5`, `1536` for `text-embedding-3-small`). |
 | `reranker_model` | `RERANKER_MODEL` | `"bge-reranker-base"` | Cross-encoder reranker model identifier. |
+| `min_rerank_score` | `MIN_RERANK_SCORE` | `0.05` | Minimum reranked relevance probability to retain a chunk (`0.0` disables low-signal filtering). |
+| `dedupe_similarity_threshold` | `DEDUPE_SIMILARITY_THRESHOLD` | `0.90` | Token Jaccard threshold for suppressing near-duplicate chunks (`1.0` exact-only). |
+| `enable_confidence_gate` | `ENABLE_CONFIDENCE_GATE` | `True` | Short-circuit / abstain (or run fallback hook) when retrieval confidence is below threshold. |
+| `min_retrieval_confidence` | `MIN_RETRIEVAL_CONFIDENCE` | `0.15` | Minimum retrieval confidence required before invoking LLM generation. |
 | `embedding_cache_backend` | `EMBEDDING_CACHE_BACKEND` | `"redis"` | Query embedding cache backend: `"redis"` (Valkey/Redis with automatic in-memory fallback), `"memory"`, or `"none"`. |
 | `redis_url` | `REDIS_URL` | `"redis://localhost:6379/0"` | Self-hosted Redis / Valkey connection URL. |
 | `embedding_cache_ttl_seconds` | `EMBEDDING_CACHE_TTL_SECONDS` | `3600` | TTL (seconds) for cached query embeddings. |

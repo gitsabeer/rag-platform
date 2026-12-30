@@ -32,6 +32,7 @@ from evaluation.metrics_store import MetricsStore
 from guardrails.checks import sanitize_output, validate_input
 from llm_gateway.router import LLMGateway
 from observability.tracing import trace_stage
+from rag_graph.graph_builder import DEFAULT_ABSTENTION_MESSAGE, should_gate_confidence
 from rag_graph.nodes import (
     build_prompt_node,
     classify_intent_node,
@@ -304,10 +305,70 @@ async def chat_stream_endpoint(
         retrieval_update = await run_in_threadpool(retrieve_context_node, state, retriever)
         state.update(retrieval_update)
 
+        confidence = float(state.get("retrieval_confidence", 0.0))
+
+        # Confidence gate: abstain cleanly without calling the LLM when retrieval confidence is below threshold
+        if should_gate_confidence(state):
+            total_ms = round((time.perf_counter() - t_start) * 1000.0, 3)
+            debug_info = dict(state.get("debug") or {})
+            debug_info["confidence_gate"] = {
+                "triggered": True,
+                "confidence": confidence,
+                "threshold": global_config.min_retrieval_confidence,
+                "action": "abstain",
+            }
+            yield _sse_event(
+                "metadata",
+                {
+                    "request_id": handler.log_entry.request_id,
+                    "session_id": session_id,
+                    "intent": state.get("intent", "qa"),
+                    "rewritten_query": state.get("rewritten_query", query),
+                    "confidence": confidence,
+                    "confidence_gated": True,
+                    "sources": [],
+                    "citations": [],
+                },
+            )
+            yield _sse_event("token", {"token": DEFAULT_ABSTENTION_MESSAGE})
+
+            for stage_name, duration_ms in (debug_info.get("stage_latencies") or {}).items():
+                handler.record_stage(stage_name, duration_ms)
+            handler.record_stage("total_request", total_ms)
+
+            chunks_for_log = state.get("retrieved_chunks") or []
+            if global_config.enable_pii_redaction:
+                handler.log_entry.query = redact_pii(query)
+                handler.log_entry.final_answer = redact_pii(DEFAULT_ABSTENTION_MESSAGE)
+                handler.log_entry.retrieved_chunks = redact_structure(chunks_for_log)
+            else:
+                handler.log_entry.query = query
+                handler.log_entry.final_answer = DEFAULT_ABSTENTION_MESSAGE
+                handler.log_entry.retrieved_chunks = chunks_for_log
+
+            await run_in_threadpool(
+                memory.append_turn, tenant_id, session_id, query, DEFAULT_ABSTENTION_MESSAGE
+            )
+            await run_in_threadpool(store.log_request, handler.log_entry)
+
+            yield _sse_event(
+                "done",
+                {
+                    "request_id": handler.log_entry.request_id,
+                    "session_id": session_id,
+                    "answer": DEFAULT_ABSTENTION_MESSAGE,
+                    "confidence": confidence,
+                    "confidence_gated": True,
+                    "sources": [],
+                    "citations": [],
+                    "debug": debug_info if request.debug else {},
+                },
+            )
+            return
+
         prompt_update = await run_in_threadpool(build_prompt_node, state, prompt_registry)
         state.update(prompt_update)
 
-        confidence = float(state.get("retrieval_confidence", 0.0))
         citations = state.get("citations", [])
         sources = _extract_sources(citations)
 

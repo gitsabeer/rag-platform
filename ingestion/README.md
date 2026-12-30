@@ -45,14 +45,14 @@ flowchart LR
 
 | File | Status | Description |
 | :--- | :--- | :--- |
-| `semantic_chunker.py` | Implemented | `semantic_chunk(doc, max_chars=1200, overlap_chars=200)` performs paragraph-based chunking with deterministic RFC 4122 `uuid5` IDs, propagates `[Page N]` page numbers, and delegates tables to `table_handler` (`has_table` metadata). |
+| `semantic_chunker.py` | Implemented | `semantic_chunk(doc, max_chars=1200, overlap_chars=200)` performs section-aware paragraph chunking with deterministic RFC 4122 `uuid5` chunk & `parent_id` IDs, propagates `[Page N]` page numbers, document `title`, and active `section` headings (including onto table chunks), and delegates tables to `table_handler` (`has_table` metadata). |
 | `table_handler.py` | Implemented | Extracts Markdown & HTML tables (`extract_markdown_tables`, `html_tables_to_markdown`), segments prose vs. tables (`segment_text_and_tables`), and splits oversized tables while repeating the header row (`split_large_table`). |
 
 ### 4. `enrichment/` — Metadata & Summarization
 
 | File | Status | Description |
 | :--- | :--- | :--- |
-| `metadata_enricher.py` | Implemented | `enrich_metadata(chunk, extra)` attaches extra metadata and derives `doc_type` (`"markdown"`, `"pdf"`, `"image"`, `"text"`). |
+| `metadata_enricher.py` | Implemented | `enrich_metadata(chunk, extra)` extracts structured `doc_type`, `source_type`, `title`, `section`, `parent_id`, `author`, `dates`, salient acronym-preserving `keywords`, `word_count`, and `char_count`. |
 | `summarizer.py` | Implemented | Uses `LLMGateway` and the `summary_enrich` prompt from `rag_graph.prompts` via `add_summaries(chunks, llm_gateway)`, `summarize_chunk(chunk, llm)`, and `summarize_document(doc, llm)`. |
 
 ### 5. `indexing/` — Storage Writers

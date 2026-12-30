@@ -22,6 +22,7 @@ class RAGState(TypedDict, total=False):
     intent_confidence: float
     retrieved_chunks: List[Dict[str, Any]]
     retrieval_confidence: float
+    confidence_gated: bool
     prompt: str
     context_blocks: List[str]
     citations: List[Dict[str, Any]]

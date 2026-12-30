@@ -18,7 +18,9 @@ flowchart TD
     tool_use --> END_NODE
 
     rewrite_query --> retrieve_context
-    retrieve_context --> build_prompt
+    retrieve_context -- "low confidence / no chunks" --> confidence_gate["confidence_gate<br/>(abstain or fallback tool)"]
+    confidence_gate --> END_NODE
+    retrieve_context -- "confidence >= threshold" --> build_prompt
     build_prompt --> generate_answer
     generate_answer --> self_check
 
@@ -68,7 +70,7 @@ rag_graph/
 | `filters`, `top_k` | `Dict[str, Any]` / `int` | Caller | Additional retrieval filters and top-K override. |
 | `intent`, `intent_reasoning`, `intent_confidence` | `str` / `str` / `float` | `classify_intent` | Classified intent (`qa`, `search`, `summarize`, `tool`), rationale, and confidence. |
 | `rewritten_query` | `str` | `rewrite_query`, `fallback` | Retrieval-optimized query. |
-| `retrieved_chunks`, `retrieval_confidence` | `List[Dict]` / `float` | `retrieve_context` | Serialized `RetrievedChunk` dicts and retrieval confidence score. |
+| `retrieved_chunks`, `retrieval_confidence`, `confidence_gated` | `List[Dict]` / `float` / `bool` | `retrieve_context`, `confidence_gate` | Filtered `RetrievedChunk` dicts, retrieval confidence score, and whether confidence gating triggered. |
 | `prompt`, `context_blocks`, `citations`, `citations_map` | `str` / `List` / `Dict` | `build_prompt` | Final prompt with numbered `[DOCUMENT N]` blocks and citation metadata. |
 | `answer`, `raw_completion` | `str` / `Any` | `generate_answer`, `summarize`, `tool_use` | Generated response and raw LLM gateway response object. |
 | `self_check_passed`, `needs_rerun`, `reasoning`, `self_check_confidence` | `bool` / `bool` / `str` / `float` | `self_check` | Grounding evaluation results driving the fallback loop. |
@@ -80,13 +82,14 @@ rag_graph/
 ## Graph Nodes (`nodes/` & `graph_builder.py`)
 
 1. **`classify_intent_node`** — Prompts the LLM with `intent_classifier` (`use_case="intent_classification"`) and safely extracts JSON `{intent, confidence, reasoning}`. Defaults to `"qa"` on parse error.
-2. **`rewrite_query_node`** — Uses `query_rewrite` to expand abbreviations and improve retrieval recall.
+2. **`rewrite_query_node`** — Preserves exact user wording and acronyms on standalone first-turn queries (saving an LLM call); runs history-aware coreference rewriting via `query_rewrite` when `chat_history` is present.
 3. **`retrieve_context_node`** — Wraps `HybridRetriever.retrieve()` with `trace_stage("retrieval")` and records `debug["stage_latencies"]["retrieval"]`.
-4. **`build_prompt_node`** — Formats `[DOCUMENT N]` citation blocks (preserving accurate `source` and `page` metadata), returns serialized `citations`, and formats `context_fusion` (or `summary_enrich` when `intent == "summarize"`).
-5. **`generate_answer_node`** — Wraps `llm_gateway.chat(..., use_case="rag_answer")` with `trace_stage("llm_generation")` and records latency and model name in `debug`.
-6. **`self_check_node`** — Evaluates grounding via `self_check_system` + `self_check` (aligned JSON format, with `"yes"`/`"no"` fallback) and returns a `dict` state update.
-7. **`fallback_logic_node`** — Refines the query using failure `reasoning` and increments `fallback_count`, guaranteeing termination at `max_retries`.
-8. **`_summarize_node` / `_tool_use_node`** — Executes real retrieval + grounded summarization for `"summarize"` intent, and invokes registered handlers from `build_rag_graph(..., tools=...)` for `"tool"` intent.
+4. **`confidence_gate` (`should_gate_confidence`)** — Short-circuits generation when `ENABLE_CONFIDENCE_GATE=true` and `retrieval_confidence < MIN_RETRIEVAL_CONFIDENCE` (or no chunks survive filtering), returning `"Not found in the provided context."` (or invoking an optional `low_confidence_fallback` tool) without wasting LLM calls.
+5. **`build_prompt_node`** — Formats `[DOCUMENT N]` citation blocks (preserving accurate `source` and `page` metadata), returns serialized `citations`, and formats `context_fusion` (or `summary_enrich` when `intent == "summarize"`).
+6. **`generate_answer_node`** — Wraps `llm_gateway.chat(..., use_case="rag_answer")` with `trace_stage("llm_generation")` and records latency and model name in `debug`.
+7. **`self_check_node`** — Evaluates grounding via `self_check_system` + `self_check` (aligned JSON format, with `"yes"`/`"no"` fallback) and returns a `dict` state update.
+8. **`fallback_logic_node`** — Refines the query using failure `reasoning` and increments `fallback_count`, guaranteeing termination at `max_retries`.
+9. **`_summarize_node` / `_tool_use_node`** — Executes real retrieval + confidence gating + grounded summarization for `"summarize"` intent, and invokes registered handlers from `build_rag_graph(..., tools=...)` for `"tool"` intent.
 
 ---
 

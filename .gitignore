@@ -37,7 +37,7 @@ Thumbs.db
 .vscode/
 
 # Local personal notes
-todos
+todos.md
 run.md
 test_*.py
 temp_*.py
@@ -45,3 +45,4 @@ temp_*.py
 sample_docs/*
 scratch/*
 
+.gitignore

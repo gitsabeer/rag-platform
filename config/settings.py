@@ -29,6 +29,10 @@ class GlobalConfig(BaseSettings):
     local_embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dimension: int | None = None
     reranker_model: str = "bge-reranker-base"
+    min_rerank_score: float = 0.05  # Drop low-signal reranked chunks below this probability (0.0 disables)
+    dedupe_similarity_threshold: float = 0.90  # Near-duplicate chunk suppression threshold (1.0 exact only)
+    enable_confidence_gate: bool = True  # Short-circuit / fallback when retrieval confidence is below threshold
+    min_retrieval_confidence: float = 0.15  # Minimum retrieval confidence required before LLM generation
 
     # Embedding Cache (Self-hosted Redis/Valkey or in-memory LRU+TTL)
     embedding_cache_backend: str = "redis"  # options: "redis", "memory", "none"

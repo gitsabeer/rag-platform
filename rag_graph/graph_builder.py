@@ -1,6 +1,7 @@
 from typing import Callable, Dict, Optional
 from langgraph.graph import StateGraph, END
 
+from config.settings import global_config
 from llm_gateway.router import LLMGateway
 from rag_graph.nodes import (
     build_prompt_node,
@@ -16,22 +17,88 @@ from rag_graph.state import RAGState
 from retrieval.hybrid_retriever import HybridRetriever
 from retrieval.models import ChatMessage, ChatRequest
 
+DEFAULT_ABSTENTION_MESSAGE = "Not found in the provided context."
+
+
+def should_gate_confidence(
+    state: RAGState,
+    threshold: Optional[float] = None,
+) -> bool:
+    """
+    Returns True when confidence gating is enabled and either no chunks survived
+    filtering or retrieval confidence is below the configured threshold.
+    """
+    if not global_config.enable_confidence_gate:
+        return False
+    resolved_threshold = (
+        threshold if threshold is not None else global_config.min_retrieval_confidence
+    )
+    if resolved_threshold <= 0.0:
+        return False
+
+    chunks = state.get("retrieved_chunks") or []
+    confidence = float(state.get("retrieval_confidence", 0.0))
+    return (not chunks) or (confidence < resolved_threshold)
+
+
+def _confidence_gate_node(
+    state: RAGState,
+    low_confidence_fallback: Optional[Callable[[RAGState], str]] = None,
+    threshold: Optional[float] = None,
+) -> dict:
+    resolved_threshold = (
+        threshold if threshold is not None else global_config.min_retrieval_confidence
+    )
+    confidence = float(state.get("retrieval_confidence", 0.0))
+    existing_debug = dict(state.get("debug") or {})
+
+    if low_confidence_fallback is not None:
+        try:
+            fallback_answer = str(low_confidence_fallback(state))
+            action = "fallback_tool"
+        except Exception as exc:
+            fallback_answer = DEFAULT_ABSTENTION_MESSAGE
+            action = f"fallback_error: {exc}"
+    else:
+        fallback_answer = DEFAULT_ABSTENTION_MESSAGE
+        action = "abstain"
+
+    return {
+        "answer": fallback_answer,
+        "citations": [],
+        "context_blocks": [],
+        "self_check_passed": True,
+        "needs_rerun": False,
+        "confidence_gated": True,
+        "debug": {
+            **existing_debug,
+            "confidence_gate": {
+                "triggered": True,
+                "confidence": confidence,
+                "threshold": resolved_threshold,
+                "action": action,
+            },
+        },
+    }
+
 
 def _summarize_node(
     state: RAGState,
     llm_gateway: LLMGateway,
     retriever: HybridRetriever,
     prompt_registry: PromptRegistry,
+    min_confidence: Optional[float] = None,
 ) -> dict:
     """Retrieves relevant chunks and produces a concise grounded summary."""
     retrieval_update = retrieve_context_node(state, retriever)
     merged_state = {**state, **retrieval_update}
     chunks = merged_state.get("retrieved_chunks", [])
-    if not chunks:
+    if not chunks or should_gate_confidence(merged_state, threshold=min_confidence):
         return {
             **retrieval_update,
-            "answer": "Not found in the provided context.",
+            "answer": DEFAULT_ABSTENTION_MESSAGE,
             "citations": [],
+            "confidence_gated": True,
         }
 
     prompt_update = build_prompt_node({**merged_state, "intent": "summarize"}, prompt_registry)
@@ -74,21 +141,37 @@ def build_rag_graph(
     prompt_registry: PromptRegistry,
     max_retries: int = 1,
     tools: Optional[Dict[str, Callable[[RAGState], str]]] = None,
+    min_confidence: Optional[float] = None,
+    low_confidence_fallback: Optional[Callable[[RAGState], str]] = None,
 ):
     """
     Builds the RAG LangGraph workflow with intent routing, retrieval,
-    prompt fusion, answer generation, grounding self-check, and bounded retries.
+    confidence gating, prompt fusion, answer generation, grounding self-check,
+    and bounded retries.
     """
     workflow = StateGraph(RAGState)
 
     workflow.add_node("classify_intent", lambda state: classify_intent_node(state, llm_gateway, prompt_registry))
     workflow.add_node("rewrite_query", lambda state: rewrite_query_node(state, llm_gateway, prompt_registry))
     workflow.add_node("retrieve_context", lambda state: retrieve_context_node(state, retriever))
+    workflow.add_node(
+        "confidence_gate",
+        lambda state: _confidence_gate_node(
+            state,
+            low_confidence_fallback=low_confidence_fallback,
+            threshold=min_confidence,
+        ),
+    )
     workflow.add_node("build_prompt", lambda state: build_prompt_node(state, prompt_registry))
     workflow.add_node("generate_answer", lambda state: generate_answer_node(state, llm_gateway, prompt_registry))
     workflow.add_node("self_check", lambda state: self_check_node(state, llm_gateway, prompt_registry))
     workflow.add_node("fallback", lambda state: fallback_logic_node(state, llm_gateway, prompt_registry))
-    workflow.add_node("summarize", lambda state: _summarize_node(state, llm_gateway, retriever, prompt_registry))
+    workflow.add_node(
+        "summarize",
+        lambda state: _summarize_node(
+            state, llm_gateway, retriever, prompt_registry, min_confidence=min_confidence
+        ),
+    )
     workflow.add_node("tool_use", lambda state: _tool_use_node(state, tools))
 
     workflow.set_entry_point("classify_intent")
@@ -107,7 +190,21 @@ def build_rag_graph(
     workflow.add_edge("rewrite_query", "retrieve_context")
     workflow.add_edge("summarize", END)
     workflow.add_edge("tool_use", END)
-    workflow.add_edge("retrieve_context", "build_prompt")
+    workflow.add_edge("confidence_gate", END)
+
+    workflow.add_conditional_edges(
+        "retrieve_context",
+        lambda state: (
+            "confidence_gate"
+            if should_gate_confidence(state, threshold=min_confidence)
+            else "build_prompt"
+        ),
+        {
+            "confidence_gate": "confidence_gate",
+            "build_prompt": "build_prompt",
+        },
+    )
+
     workflow.add_edge("build_prompt", "generate_answer")
     workflow.add_edge("generate_answer", "self_check")
 

@@ -5,6 +5,7 @@ multi-tenant ACL filtering, Reciprocal Rank Fusion (RRF), and cross-encoder rera
 
 from concurrent.futures import ThreadPoolExecutor
 import math
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from config.settings import global_config
@@ -36,6 +37,8 @@ class HybridRetriever:
         rrf_k: int = 60,
         vector_weight: float = 1.0,
         bm25_weight: float = 1.0,
+        min_rerank_score: Optional[float] = None,
+        dedupe_similarity_threshold: Optional[float] = None,
     ):
         self.embedding_client = llm_gateway.get_embedding_client()
         if self.embedding_client is None:
@@ -52,6 +55,8 @@ class HybridRetriever:
         self.rrf_k = rrf_k
         self.vector_weight = vector_weight
         self.bm25_weight = bm25_weight
+        self.min_rerank_score = min_rerank_score
+        self.dedupe_similarity_threshold = dedupe_similarity_threshold
 
     def _embedding_model_id(self) -> str:
         return str(
@@ -108,10 +113,18 @@ class HybridRetriever:
         merged, debug_merge = self._merge_and_dedupe(vector_hits, bm25_hits)
 
         # 4. Rerank
-        chunks, debug_rerank = self._rerank(req.query, merged, top_k=req.top_k)
+        reranked_chunks, debug_rerank = self._rerank(req.query, merged, top_k=req.top_k)
+        was_reranked = bool(debug_rerank.get("used"))
 
-        # 5. Confidence heuristic
-        confidence = self._estimate_confidence(chunks, reranked=bool(debug_rerank.get("used")))
+        # 5. Confidence heuristic (evaluated on pre-filter top candidate so out-of-domain
+        # queries preserve their true low confidence score even if all noise chunks are dropped)
+        confidence = self._estimate_confidence(reranked_chunks, reranked=was_reranked)
+
+        # 6. Deduplicate near-identical chunks & filter out low-signal noise chunks
+        chunks, debug_filter = self._filter_and_dedupe_chunks(
+            reranked_chunks,
+            reranked=was_reranked,
+        )
 
         debug = {
             "embedding_cache": {
@@ -120,6 +133,7 @@ class HybridRetriever:
             },
             "merge": debug_merge,
             "rerank": debug_rerank,
+            "filter": debug_filter,
         }
 
         return RetrieveResult(
@@ -214,6 +228,91 @@ class HybridRetriever:
         }
         return rerank_res.chunks, debug
 
+    @staticmethod
+    def _score_to_probability(score: float, already_probabilities: bool) -> float:
+        if already_probabilities:
+            prob = score
+        else:
+            prob = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, score))))
+        return float(max(0.0, min(1.0, prob)))
+
+    def _filter_and_dedupe_chunks(
+        self,
+        chunks: List[RetrievedChunk],
+        reranked: bool = False,
+    ) -> Tuple[List[RetrievedChunk], Dict[str, Any]]:
+        """
+        Suppresses exact/near-duplicate chunks (keeping the highest-scoring occurrence)
+        and filters out low-signal reranked chunks below `min_rerank_score`.
+        """
+        min_score = (
+            self.min_rerank_score
+            if self.min_rerank_score is not None
+            else global_config.min_rerank_score
+        )
+        dedupe_thresh = (
+            self.dedupe_similarity_threshold
+            if self.dedupe_similarity_threshold is not None
+            else global_config.dedupe_similarity_threshold
+        )
+
+        if not chunks:
+            return [], {
+                "min_rerank_score": min_score,
+                "dedupe_similarity_threshold": dedupe_thresh,
+                "input_count": 0,
+                "output_count": 0,
+                "dropped_duplicates": 0,
+                "dropped_low_signal": 0,
+            }
+
+        already_probabilities = all(0.0 <= float(c.score) <= 1.0 for c in chunks)
+        kept: List[RetrievedChunk] = []
+        seen_exact: set[str] = set()
+        seen_token_sets: List[set[str]] = []
+        dropped_duplicates = 0
+        dropped_low_signal = 0
+
+        for chunk in chunks:
+            # 1. Drop low-signal chunks when reranked and below probability threshold
+            if reranked and min_score > 0.0:
+                prob = self._score_to_probability(float(chunk.score), already_probabilities)
+                if prob < min_score:
+                    dropped_low_signal += 1
+                    continue
+
+            # 2. Suppress exact and near-duplicate chunk text
+            normalized = re.sub(r"\s+", " ", (chunk.text or "").strip().lower())
+            if normalized in seen_exact:
+                dropped_duplicates += 1
+                continue
+
+            tokens = set(re.findall(r"[a-z0-9]+", normalized))
+            is_near_dup = False
+            if tokens and dedupe_thresh < 1.0:
+                for prev_tokens in seen_token_sets:
+                    union_len = len(tokens | prev_tokens)
+                    if union_len > 0 and (len(tokens & prev_tokens) / union_len) >= dedupe_thresh:
+                        is_near_dup = True
+                        break
+            if is_near_dup:
+                dropped_duplicates += 1
+                continue
+
+            seen_exact.add(normalized)
+            if tokens:
+                seen_token_sets.append(tokens)
+            kept.append(chunk)
+
+        return kept, {
+            "min_rerank_score": min_score,
+            "dedupe_similarity_threshold": dedupe_thresh,
+            "input_count": len(chunks),
+            "output_count": len(kept),
+            "dropped_duplicates": dropped_duplicates,
+            "dropped_low_signal": dropped_low_signal,
+        }
+
     def _estimate_confidence(
         self,
         chunks: List[RetrievedChunk],
@@ -228,11 +327,8 @@ class HybridRetriever:
             # already applies Sigmoid() returning calibrated probabilities in [0, 1].
             # Only apply sigmoid when scores fall outside [0, 1] (raw logits).
             already_probabilities = all(0.0 <= float(c.score) <= 1.0 for c in chunks)
-            if already_probabilities:
-                prob = top
-            else:
-                prob = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, top))))
-            return round(float(max(0.0, min(1.0, prob))), 4)
+            prob = self._score_to_probability(top, already_probabilities)
+            return round(prob, 4)
 
         # RRF max theoretical score when rank=1 in both lists
         max_rrf = (self.vector_weight + self.bm25_weight) / (self.rrf_k + 1)

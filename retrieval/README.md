@@ -36,7 +36,8 @@ Executes the multi-stage online retrieval pipeline for a `RetrieveRequest`:
 3. **Concurrent Dual Search:** Executes `VectorClient.search` (`vector_k=20`) and `BM25Client.search` (`bm25_k=20`) in parallel using `ThreadPoolExecutor(max_workers=2)`.
 4. **Reciprocal Rank Fusion (`_merge_and_dedupe`):** Combines and deduplicates hits by `chunk_id` using scale-invariant RRF (`weight / (rrf_k + rank)`, default `rrf_k=60`) so unbounded BM25 scores cannot dominate cosine similarity scores.
 5. **Cross-Encoder Reranking (`_rerank`):** Sends candidates in a `RerankRequest` to `Reranker.rerank(...)` and selects the top `top_k` chunks.
-6. **Confidence Normalization (`_estimate_confidence`):** Applies sigmoid normalization for cross-encoder logit scores or normalized RRF scoring when fallback ranking is used.
+6. **Confidence Normalization (`_estimate_confidence`):** Computes calibrated top-chunk confidence (handles both `[0, 1]` probabilities and raw logits, or normalized RRF scores when fallback ranking is used) prior to noise filtering.
+7. **Low-Signal Filtering & Deduplication (`_filter_and_dedupe_chunks`):** Drops reranked noise chunks below `MIN_RERANK_SCORE` (default `0.05`) and suppresses exact/near-duplicate chunks above `DEDUPE_SIMILARITY_THRESHOLD` (default `0.90`), recording counts in `debug["filter"]`.
 
 ### Backend Clients & Factory
 
