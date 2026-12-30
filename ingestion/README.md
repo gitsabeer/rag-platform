@@ -70,6 +70,7 @@ flowchart LR
 | `batch_ingest.py` | Implemented | Multi-source CLI (`--source filesystem\|s3\|confluence\|notion`) running load → parse → chunk → enrich → optional summarize → vector/BM25/metadata index. Skips initializing BM25/metadata clients when skipped via flags. |
 | `reindex.py` | Implemented | Tenant reindex CLI with optional `--purge` (OpenSearch `delete_by_query` for `tenant_id`) before re-running `run_batch_ingest`. |
 | `watch_changes.py` | Implemented | Incremental ingestion via `DocumentChangeEvent`, `process_change_event(...)` (including real `delete_by_doc_id` across vector/BM25/metadata stores), SHA-256 diffing (`scan_changed_files`), and polling `watch_directory(...)`. |
+| `event_worker.py` | Implemented | Async event-driven ingestion worker (`RedisStreamIngestionQueue` with consumer groups + DLQ, `InMemoryIngestionQueue` fallback, `process_stream_batch`, and CLI `python -m ingestion.jobs.event_worker --consumer worker-1`). |
 
 ---
 

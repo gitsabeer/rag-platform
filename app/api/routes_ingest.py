@@ -24,6 +24,8 @@ from ingestion.enrichment.summarizer import add_summaries
 from ingestion.indexing.bm25_indexer import index_bm25
 from ingestion.indexing.metadata_indexer import index_metadata
 from ingestion.indexing.vector_indexer import index_vectors
+from ingestion.jobs.event_worker import IngestionEventQueue, build_ingestion_queue
+from ingestion.jobs.watch_changes import DocumentChangeEvent
 from ingestion.parsers.dispatcher import parse_document
 from llm_gateway.router import LLMGateway
 from retrieval.factory import RetrievalFactory
@@ -64,6 +66,11 @@ def get_ingest_clients() -> dict[str, Any]:
         "bm25_client": bm25_client,
         "metadata_client": metadata_client,
     }
+
+
+@lru_cache(maxsize=1)
+def get_ingestion_queue() -> IngestionEventQueue:
+    return build_ingestion_queue()
 
 
 def _ingest_single_document(
@@ -112,11 +119,13 @@ async def upload_document(
     subject: str = Form("general"),
     visibility: str = Form("tenant"),
     add_summary: bool = Form(False),
+    async_ingest: bool = Form(False),
     tenant_id: Optional[str] = Form(None),
     auth: AuthContext = Depends(get_auth_context),
     _rate_limit=Depends(enforce_rate_limit),
     llm_gateway: LLMGateway = Depends(get_llm_gateway),
     clients: dict[str, Any] = Depends(get_ingest_clients),
+    queue: IngestionEventQueue = Depends(get_ingestion_queue),
 ):
     """
     Upload and index a document or image directly into the RAG platform.
@@ -145,6 +154,42 @@ async def upload_document(
 
     mime_type = file.content_type or mimetypes.guess_type(raw_filename)[0] or "application/octet-stream"
     doc_id = f"{resolved_subject}/{safe_filename}"
+
+    if async_ingest:
+        safe_tenant_dir = _sanitize_segment(resolved_tenant, "default")
+        staging_dir = Path(global_config.upload_staging_dir) / safe_tenant_dir / resolved_subject
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        staged_path = staging_dir / safe_filename
+        staged_path.write_bytes(content)
+
+        event = DocumentChangeEvent(
+            event_type="created",
+            doc_id=doc_id,
+            uri=str(staged_path),
+            tenant_id=resolved_tenant,
+            source="upload",
+            version="v1",
+            subject=resolved_subject,
+            visibility=resolved_visibility,
+            filename=raw_filename,
+            uploaded_by=auth.user_id,
+            add_summary=add_summary,
+        )
+        job_id = await run_in_threadpool(queue.enqueue, event)
+        logger.info(
+            f"Queued async upload '{doc_id}' for tenant='{resolved_tenant}' (job_id={job_id})"
+        )
+        return UploadResponse(
+            status="queued",
+            doc_id=doc_id,
+            filename=raw_filename,
+            subject=resolved_subject,
+            tenant_id=resolved_tenant,
+            doc_type=ext.lstrip(".") or "file",
+            chunks_indexed=0,
+            job_id=job_id,
+            message=f"Queued '{raw_filename}' for async ingestion (job {job_id}).",
+        )
 
     raw_doc = RawDocument(
         doc_id=doc_id,

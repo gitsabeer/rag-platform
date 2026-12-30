@@ -40,10 +40,18 @@ python -m evaluation.dataset_builder --backend postgres --database_url postgresq
 
 ### `ragas_runner.py` (Implemented)
 
-Scores exported JSONL datasets for `faithfulness`, `answer_relevance`, and `context_coverage` and writes an optional JSON report:
+Scores exported JSONL datasets across three modes (`heuristic`, `llm_judge`, or optional `ragas`) measuring `faithfulness`, `answer_relevance`, `context_coverage`, `retrieval_precision`, and `hallucination_rate`, with CI/CD quality gates (exits non-zero on failure):
 
 ```bash
+# Offline zero-cost heuristic mode
 python -m evaluation.ragas_runner logs/eval_dataset.jsonl --output logs/eval_report.json
+
+# LLM-as-a-judge mode with CI regression gates
+python -m evaluation.ragas_runner logs/eval_dataset.jsonl \
+  --mode llm_judge \
+  --min_faithfulness 0.75 \
+  --max_hallucination_rate 0.25 \
+  --output logs/eval_report.json
 ```
 
 ---
@@ -59,9 +67,3 @@ entry = RAGLogEntry(tenant_id="default", query="How does hybrid retrieval work?"
 store.log_request(entry)
 store.update_feedback(request_id=entry.request_id, feedback=1, notes="Accurate answer")
 ```
-
----
-
-## Planned Next Steps
-
-- Integrate `ragas_runner.py` with full LLM-as-judge RAGAS metrics and CI/CD regression gates.

@@ -52,13 +52,14 @@ class FeedbackRequest(BaseModel):
 
 
 class UploadResponse(BaseModel):
-    status: str = "indexed"
+    status: str = "indexed"  # "indexed" | "queued"
     doc_id: str
     filename: str
     subject: str
     tenant_id: str
     doc_type: str
     chunks_indexed: int
+    job_id: Optional[str] = None
     message: str
 
 

@@ -67,6 +67,13 @@ class GlobalConfig(BaseSettings):
     max_image_size_mb: int = 20
     max_upload_size_mb: int = 25
 
+    # Async Event-Driven Ingestion Queue (reuses Redis/Valkey Streams with in-memory fallback)
+    ingestion_queue_backend: str = "redis"  # options: "redis", "memory"
+    ingestion_stream_key: str = "rag:ingest:events"
+    ingestion_dlq_stream_key: str = "rag:ingest:dlq"
+    ingestion_consumer_group: str = "rag-ingest-workers"
+    upload_staging_dir: str = "logs/uploads"
+
     # Security & Guardrails
     auth_mode: str = "none"  # options: "none", "api_key", "jwt"
     require_auth: bool = False  # legacy shorthand: when True and auth_mode=="none", behaves as "api_key"

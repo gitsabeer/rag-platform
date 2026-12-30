@@ -36,6 +36,11 @@ class DocumentChangeEvent(BaseModel):
     tenant_id: str = "default"
     source: str = "filesystem"
     version: str = "v1"
+    subject: Optional[str] = None
+    visibility: str = "tenant"
+    filename: Optional[str] = None
+    uploaded_by: Optional[str] = None
+    add_summary: bool = False
 
 
 def process_change_event(
@@ -74,14 +79,25 @@ def process_change_event(
         return 0
 
     mime_type, _ = mimetypes.guess_type(str(path))
+    doc_meta: Dict[str, Any] = {
+        "ext": ext,
+        "filename": event.filename or path.name,
+        "mime_type": mime_type or "application/octet-stream",
+    }
+    if event.subject:
+        doc_meta["subject"] = event.subject
+    if event.uploaded_by:
+        doc_meta["uploaded_by"] = event.uploaded_by
+
     raw_doc = RawDocument(
         doc_id=event.doc_id,
         source=event.source,
         uri=str(path),
         content=path.read_bytes(),
-        metadata={"ext": ext, "filename": path.name, "mime_type": mime_type or "application/octet-stream"},
+        metadata=doc_meta,
         version=event.version,
         tenant_id=event.tenant_id,
+        visibility=event.visibility,
     )
 
     parsed = parse_document(raw_doc, llm_gateway=llm_gateway)
@@ -92,7 +108,7 @@ def process_change_event(
     if not chunks:
         return 0
 
-    if add_summary:
+    if add_summary or event.add_summary:
         chunks = list(add_summaries(chunks, llm_gateway))
 
     index_vectors(chunks, embedding_client, vector_client)

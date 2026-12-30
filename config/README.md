@@ -88,6 +88,11 @@ All settings are case-insensitive environment variables (e.g., `vector_db_provid
 | `local_vision_model` | `LOCAL_VISION_MODEL` | `"llama3.2-vision"` | Default local Ollama vision model. |
 | `max_image_size_mb` | `MAX_IMAGE_SIZE_MB` | `20` | Maximum allowed image size (MB) for `image_parser`. |
 | `max_upload_size_mb` | `MAX_UPLOAD_SIZE_MB` | `25` | Maximum allowed file size (MB) for HTTP document uploads (`POST /ingest/upload`). |
+| `ingestion_queue_backend` | `INGESTION_QUEUE_BACKEND` | `"redis"` | Async ingestion queue backend (`"redis"` Streams with automatic `"memory"` fallback). |
+| `ingestion_stream_key` | `INGESTION_STREAM_KEY` | `"rag:ingest:events"` | Redis Stream key for queued `DocumentChangeEvent` jobs. |
+| `ingestion_dlq_stream_key` | `INGESTION_DLQ_STREAM_KEY` | `"rag:ingest:dlq"` | Dead-letter Redis Stream key for failed ingestion events. |
+| `ingestion_consumer_group` | `INGESTION_CONSUMER_GROUP` | `"rag-ingest-workers"` | Redis Streams consumer group name for horizontal ingestion workers. |
+| `upload_staging_dir` | `UPLOAD_STAGING_DIR` | `"logs/uploads"` | Local staging directory for async-uploaded files awaiting worker indexing. |
 | `auth_mode` | `AUTH_MODE` | `"none"` | Authentication mode: `"none"`, `"api_key"`, or `"jwt"`. |
 | `require_auth` | `REQUIRE_AUTH` | `False` | Legacy shorthand: when `True` and `AUTH_MODE=none`, enforces `"api_key"` mode. |
 | `api_key` | `API_KEY` | `""` | Shared API key checked via constant-time comparison in `"api_key"` mode. |
