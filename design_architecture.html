@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Platform — Option A Design & System Diagrams</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --background: #0b1020;
+      --card: #121a2e;
+      --border: #253354;
+      --foreground: #e6edf7;
+      --muted-foreground: #94a3b8;
+      --primary: #6366f1;
+      --primary-foreground: #ffffff;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --chart-1: #6366f1;
+      --chart-2: #06b6d4;
+      --chart-4: #a855f7;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --background: #f8fafc;
+        --card: #ffffff;
+        --border: #cbd5e1;
+        --foreground: #0f172a;
+        --muted-foreground: #475569;
+        --primary: #4f46e5;
+        --primary-foreground: #ffffff;
+        --success: #059669;
+        --warning: #d97706;
+        --chart-1: #4f46e5;
+        --chart-2: #0891b2;
+        --chart-4: #7c3aed;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+    .node-box {
+      cursor: pointer;
+      transition: transform 0.14s ease, opacity 0.18s ease, filter 0.18s ease;
+    }
+    .node-box:hover rect.box-bg {
+      stroke-width: 2.4;
+      filter: brightness(1.06);
+    }
+    .node-box.dimmed { opacity: 0.28; }
+    .edge-path {
+      transition: opacity 0.18s ease, stroke-width 0.18s ease;
+    }
+    .edge-path.dimmed { opacity: 0.14; }
+    .edge-path.active { stroke-width: 2.6; opacity: 1; }
+    .tab-btn {
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .file-entry-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      cursor: pointer;
+      transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+      text-align: left;
+      word-break: break-all;
+    }
+    .file-entry-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .file-entry-btn.is-readme {
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .file-entry-btn.is-planned {
+      border-style: dashed;
+      border-color: var(--success);
+      color: var(--success);
+    }
+    .readme-body {
+      max-width: 940px;
+      margin: 0 auto;
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--foreground);
+    }
+    .readme-body h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin: 0 0 1rem;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid var(--border);
+      letter-spacing: -0.015em;
+    }
+    .readme-body h2 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin: 1.5rem 0 0.75rem;
+      padding-bottom: 0.3rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .readme-body h3 { font-size: 1.05rem; font-weight: 700; margin: 1.15rem 0 0.45rem; }
+    .readme-body h4 { font-size: 0.95rem; font-weight: 700; margin: 0.9rem 0 0.35rem; }
+    .readme-body p { margin: 0.65rem 0; }
+    .readme-body img { display: inline-block; max-width: 100%; vertical-align: middle; margin: 2px 4px 2px 0; border-radius: 4px; }
+    .readme-body ul, .readme-body ol { margin: 0.5rem 0 0.85rem 1.5rem; list-style: disc; }
+    .readme-body ol { list-style: decimal; }
+    .readme-body li { margin: 0.25rem 0; }
+    .readme-body code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.83em;
+      background: var(--background);
+      border: 1px solid var(--border);
+      padding: 0.1rem 0.36rem;
+      border-radius: 5px;
+      word-break: break-word;
+    }
+    .readme-body .code-wrap {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin: 0.9rem 0;
+      background: var(--background);
+    }
+    .readme-body .code-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 12px;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--muted-foreground);
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+    }
+    .readme-body pre {
+      background: var(--background);
+      padding: 12px 14px;
+      overflow-x: auto;
+      margin: 0;
+      white-space: pre;
+    }
+    .readme-body pre code { border: none; padding: 0; background: transparent; font-size: 0.82rem; line-height: 1.55; word-break: normal; }
+    .readme-body .table-wrap {
+      display: block;
+      width: 100%;
+      overflow-x: auto;
+      margin: 1rem 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--card);
+    }
+    .readme-body table {
+      display: table !important;
+      width: 100% !important;
+      border-collapse: collapse !important;
+      border-spacing: 0 !important;
+      font-size: 13px !important;
+      line-height: 1.5 !important;
+      margin: 0 !important;
+    }
+    .readme-body thead { display: table-header-group !important; }
+    .readme-body tbody { display: table-row-group !important; }
+    .readme-body tr { display: table-row !important; }
+    .readme-body th, .readme-body td {
+      display: table-cell !important;
+      border-right: 1px solid var(--border) !important;
+      border-bottom: 1px solid var(--border) !important;
+      padding: 9px 12px !important;
+      vertical-align: top !important;
+      text-align: left;
+      overflow-wrap: break-word;
+    }
+    .readme-body th:last-child, .readme-body td:last-child { border-right: none !important; }
+    .readme-body tbody tr:last-child td { border-bottom: none !important; }
+    .readme-body th {
+      background: var(--background) !important;
+      font-weight: 700 !important;
+      white-space: nowrap;
+      color: var(--foreground);
+    }
+    .readme-body tbody tr:nth-child(even) { background: rgba(148, 163, 184, 0.06); }
+    .readme-body tbody tr:hover { background: rgba(99, 102, 241, 0.06); }
+    .readme-body td code { white-space: normal; word-break: break-word; }
+    .readme-body hr { border: none; border-top: 1px solid var(--border); margin: 1.25rem 0; }
+    .readme-body blockquote {
+      border-left: 3.5px solid var(--primary);
+      padding: 6px 12px;
+      color: var(--muted-foreground);
+      margin: 0.75rem 0;
+      background: rgba(99, 102, 241, 0.06);
+      border-radius: 0 6px 6px 0;
+    }
+    .readme-body a, .readme-body button.md-internal-link {
+      color: var(--primary);
+      text-decoration: underline;
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      cursor: pointer;
+    }
+    .readme-body .mermaid-wrap {
+      margin: 1rem 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--background);
+      overflow: hidden;
+    }
+    .readme-body .mermaid-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--muted-foreground);
+    }
+    .readme-body .mermaid-stage {
+      padding: 16px 12px;
+      overflow-x: auto;
+      text-align: center;
+    }
+    .readme-body .mermaid-stage svg { max-width: 100%; height: auto !important; margin: 0 auto; display: block; }
+    .readme-body .mermaid-src {
+      display: none;
+      padding: 12px 14px;
+      margin: 0;
+      overflow-x: auto;
+      background: var(--background);
+      text-align: left;
+      white-space: pre;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .readme-body .mermaid-wrap.show-source .mermaid-stage { display: none; }
+    .readme-body .mermaid-wrap.show-source .mermaid-src { display: block; }
+    .code-view-table { width: 100%; border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; line-height: 1.55; }
+    .code-view-ln { width: 44px; text-align: right; padding: 0 12px 0 8px; color: var(--muted-foreground); user-select: none; border-right: 1px solid var(--border); }
+    .code-view-src { padding: 0 14px; white-space: pre; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-5 min-w-0">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div class="space-y-1 min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">RAG Platform — Option A Architecture</h1>
+          <span class="px-2 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--success)]">
+            $0/mo Always Free Target
+          </span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)]">
+          Click any module or server node in either diagram to highlight its connections and inspect exact files, packaging, and env vars.
+        </p>
+      </div>
+
+      <!-- View Switcher -->
+      <div class="inline-flex rounded-lg p-1 bg-[var(--card)] border border-[var(--border)] self-start sm:self-auto shrink-0">
+        <button id="tab-design" type="button"
+          class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">
+          1. Design Diagram (Modules)
+        </button>
+        <button id="tab-system" type="button"
+          class="tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          2. System Diagram (Servers &amp; Packaging)
+        </button>
+      </div>
+    </header>
+
+    <!-- ============================================================ -->
+    <!-- PANEL 1: DESIGN DIAGRAM (PROJECT MODULES & LINKS)            -->
+    <!-- ============================================================ -->
+    <section id="panel-design" class="space-y-4">
+      <!-- Legend + Flow Filter -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-xs">
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="font-semibold text-[var(--foreground)]">Highlight Flow:</span>
+          <button type="button" data-flow="all" class="flow-btn font-semibold text-[var(--primary)] underline underline-offset-4">All Links</button>
+          <button type="button" data-flow="query" class="flow-btn text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Online Query / SSE</button>
+          <button type="button" data-flow="ingest" class="flow-btn text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Ingestion &amp; Archival</button>
+          <button type="button" data-flow="ops" class="flow-btn text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Observability &amp; Eval</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-[var(--muted-foreground)]">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:var(--chart-1)"></span>Existing Module</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:var(--success)"></span>New for Option A</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:var(--chart-4)"></span>Cross-Cutting</span>
+        </div>
+      </div>
+
+      <!-- Design SVG -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 overflow-x-auto">
+        <svg id="svg-design" viewBox="0 0 1060 640" class="w-full min-w-[780px] h-auto select-none">
+          <defs>
+            <marker id="arr-primary" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--chart-1)" />
+            </marker>
+            <marker id="arr-ingest" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--chart-2)" />
+            </marker>
+            <marker id="arr-ops" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--chart-4)" />
+            </marker>
+            <marker id="arr-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--success)" />
+            </marker>
+          </defs>
+
+          <!-- Zone Labels -->
+          <rect x="14" y="14" width="1032" height="122" rx="10" fill="none" stroke="var(--border)" stroke-dasharray="5 4" />
+          <text x="28" y="34" font-size="12" font-weight="700" fill="var(--muted-foreground)">EDGE &amp; API GATEWAY LAYER</text>
+
+          <rect x="14" y="152" width="668" height="310" rx="10" fill="none" stroke="var(--border)" stroke-dasharray="5 4" />
+          <text x="28" y="172" font-size="12" font-weight="700" fill="var(--muted-foreground)">ONLINE RAG &amp; AGENT PIPELINE</text>
+
+          <rect x="698" y="152" width="348" height="310" rx="10" fill="none" stroke="var(--border)" stroke-dasharray="5 4" />
+          <text x="712" y="172" font-size="12" font-weight="700" fill="var(--muted-foreground)">INGESTION &amp; ARCHIVAL PIPELINE</text>
+
+          <rect x="14" y="478" width="1032" height="146" rx="10" fill="none" stroke="var(--border)" stroke-dasharray="5 4" />
+          <text x="28" y="498" font-size="12" font-weight="700" fill="var(--muted-foreground)">SHARED, OBSERVABILITY, EVALUATION &amp; DATA ADAPTERS</text>
+
+          <!-- EDGES -->
+          <g id="design-edges">
+            <!-- UI -> app -->
+            <path class="edge-path" data-from="ui" data-to="app" data-flow="query"
+              d="M 220 86 L 280 86" stroke="var(--chart-1)" stroke-width="1.8" fill="none" marker-end="url(#arr-primary)" />
+            <!-- app -> guardrails -->
+            <path class="edge-path" data-from="app" data-to="guardrails" data-flow="query"
+              d="M 540 86 L 598 86" stroke="var(--chart-4)" stroke-width="1.8" fill="none" marker-end="url(#arr-ops)" />
+            <!-- app -> schemas -->
+            <path class="edge-path" data-from="app" data-to="schemas" data-flow="ops"
+              d="M 540 70 C 660 40, 740 40, 818 68" stroke="var(--chart-4)" stroke-width="1.5" stroke-dasharray="4 3" fill="none" marker-end="url(#arr-ops)" />
+
+            <!-- app -> rag_graph -->
+            <path class="edge-path" data-from="app" data-to="rag_graph" data-flow="query"
+              d="M 380 122 L 380 190 L 185 190 L 185 206" stroke="var(--chart-1)" stroke-width="1.9" fill="none" marker-end="url(#arr-primary)" />
+            <!-- app -> ingestion -->
+            <path class="edge-path" data-from="app" data-to="ingestion" data-flow="ingest"
+              d="M 465 122 L 465 142 L 872 142 L 872 206" stroke="var(--chart-2)" stroke-width="1.9" fill="none" marker-end="url(#arr-ingest)" />
+
+            <!-- rag_graph -> retrieval -->
+            <path class="edge-path" data-from="rag_graph" data-to="retrieval" data-flow="query"
+              d="M 328 248 L 384 248" stroke="var(--chart-1)" stroke-width="1.9" fill="none" marker-end="url(#arr-primary)" />
+            <!-- rag_graph -> llm_gateway -->
+            <path class="edge-path" data-from="rag_graph" data-to="llm_gateway" data-flow="query"
+              d="M 185 316 L 185 362" stroke="var(--chart-1)" stroke-width="1.9" fill="none" marker-end="url(#arr-primary)" />
+            <!-- retrieval -> llm_gateway (cloud embeddings) -->
+            <path class="edge-path" data-from="retrieval" data-to="llm_gateway" data-flow="query"
+              d="M 455 316 L 455 404 L 330 404" stroke="var(--chart-1)" stroke-width="1.8" fill="none" marker-end="url(#arr-primary)" />
+            <!-- retrieval -> pgvector (NEW) -->
+            <path class="edge-path" data-from="retrieval" data-to="pgvector" data-flow="query"
+              d="M 526 316 L 526 362" stroke="var(--success)" stroke-width="2.1" fill="none" marker-end="url(#arr-new)" />
+
+            <!-- ingestion -> pgvector -->
+            <path class="edge-path" data-from="ingestion" data-to="pgvector" data-flow="ingest"
+              d="M 730 302 L 664 302 L 664 404 L 660 404" stroke="var(--success)" stroke-width="2" fill="none" marker-end="url(#arr-new)" />
+            <!-- ingestion -> llm_gateway -->
+            <path class="edge-path" data-from="ingestion" data-to="llm_gateway" data-flow="ingest"
+              d="M 730 330 L 348 330 L 348 386 L 330 386" stroke="var(--chart-2)" stroke-width="1.7" stroke-dasharray="4 3" fill="none" marker-end="url(#arr-ingest)" />
+            <!-- ingestion -> storage -->
+            <path class="edge-path" data-from="ingestion" data-to="storage" data-flow="ingest"
+              d="M 872 336 L 872 362" stroke="var(--chart-2)" stroke-width="1.9" fill="none" marker-end="url(#arr-ingest)" />
+
+            <!-- app -> observability -->
+            <path class="edge-path" data-from="app" data-to="observability" data-flow="ops"
+              d="M 320 122 L 320 144 L 34 144 L 34 558 L 54 558" stroke="var(--chart-4)" stroke-width="1.6" stroke-dasharray="4 3" fill="none" marker-end="url(#arr-ops)" />
+            <!-- app -> evaluation -->
+            <path class="edge-path" data-from="app" data-to="evaluation" data-flow="ops"
+              d="M 415 122 L 415 144 L 352 144 L 352 512" stroke="var(--chart-4)" stroke-width="1.6" stroke-dasharray="4 3" fill="none" marker-end="url(#arr-ops)" />
+            <!-- shared -> evaluation -->
+            <path class="edge-path" data-from="shared" data-to="evaluation" data-flow="ops"
+              d="M 556 558 L 494 558" stroke="var(--chart-4)" stroke-width="1.6" fill="none" marker-end="url(#arr-ops)" />
+            <!-- config -> all -->
+            <path class="edge-path" data-from="config" data-to="shared" data-flow="ops"
+              d="M 816 558 L 764 558" stroke="var(--chart-4)" stroke-width="1.5" stroke-dasharray="3 3" fill="none" marker-end="url(#arr-ops)" />
+          </g>
+
+          <!-- NODES -->
+          <!-- UI -->
+          <g class="node-box" data-diagram="design" data-id="ui">
+            <rect class="box-bg" x="34" y="48" width="186" height="74" rx="10" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.6" />
+            <text x="48" y="71" font-size="13" font-weight="700" fill="var(--foreground)">app/static/index.html</text>
+            <text x="48" y="89" font-size="12" fill="var(--muted-foreground)">Web Chat UI + 3-Tab Ingest</text>
+            <text x="48" y="107" font-size="12" fill="var(--muted-foreground)">SSE · Citations · Docs List</text>
+          </g>
+
+          <!-- app -->
+          <g class="node-box" data-diagram="design" data-id="app">
+            <rect class="box-bg" x="280" y="48" width="260" height="74" rx="10" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.8" />
+            <text x="294" y="71" font-size="13" font-weight="700" fill="var(--foreground)">app/ (FastAPI Gateway)</text>
+            <text x="294" y="89" font-size="12" fill="var(--muted-foreground)">/chat · /chat/stream · /ingest/*</text>
+            <text x="294" y="107" font-size="12" fill="var(--muted-foreground)">JWT/API-Key · CORS · RateLimit</text>
+          </g>
+
+          <!-- guardrails -->
+          <g class="node-box" data-diagram="design" data-id="guardrails">
+            <rect class="box-bg" x="598" y="48" width="194" height="74" rx="10" fill="var(--background)" stroke="var(--chart-4)" stroke-width="1.6" />
+            <text x="612" y="71" font-size="13" font-weight="700" fill="var(--foreground)">guardrails/</text>
+            <text x="612" y="89" font-size="12" fill="var(--muted-foreground)">Prompt-Injection Check</text>
+            <text x="612" y="107" font-size="12" fill="var(--muted-foreground)">Output Sanitization</text>
+          </g>
+
+          <!-- schemas -->
+          <g class="node-box" data-diagram="design" data-id="schemas">
+            <rect class="box-bg" x="818" y="48" width="208" height="74" rx="10" fill="var(--background)" stroke="var(--chart-4)" stroke-width="1.6" />
+            <text x="832" y="71" font-size="13" font-weight="700" fill="var(--foreground)">schemas/</text>
+            <text x="832" y="89" font-size="12" fill="var(--muted-foreground)">Pydantic v2 API DTOs</text>
+            <text x="832" y="107" font-size="12" fill="var(--muted-foreground)">Chat · Ingest · Audit</text>
+          </g>
+
+          <!-- rag_graph -->
+          <g class="node-box" data-diagram="design" data-id="rag_graph">
+            <rect class="box-bg" x="42" y="206" width="286" height="110" rx="10" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.8" />
+            <text x="56" y="230" font-size="13" font-weight="700" fill="var(--foreground)">rag_graph/ (LangGraph Agent)</text>
+            <text x="56" y="249" font-size="12" fill="var(--muted-foreground)">classify_intent → rewrite_query</text>
+            <text x="56" y="267" font-size="12" fill="var(--muted-foreground)">select_strategy → multi_step_agent</text>
+            <text x="56" y="285" font-size="12" fill="var(--muted-foreground)">confidence_gate → build_prompt</text>
+            <text x="56" y="303" font-size="12" fill="var(--muted-foreground)">generate → self_check → fallback</text>
+          </g>
+
+          <!-- retrieval -->
+          <g class="node-box" data-diagram="design" data-id="retrieval">
+            <rect class="box-bg" x="384" y="206" width="276" height="110" rx="10" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.8" />
+            <text x="398" y="230" font-size="13" font-weight="700" fill="var(--foreground)">retrieval/ (Hybrid Search)</text>
+            <text x="398" y="249" font-size="12" fill="var(--muted-foreground)">HybridRetriever (Vector+BM25+RRF)</text>
+            <text x="398" y="267" font-size="12" fill="var(--muted-foreground)">ACL Filters · Low-Signal Filter</text>
+            <text x="398" y="285" font-size="12" fill="var(--muted-foreground)">Cache (Memory / Upstash Redis)</text>
+            <text x="398" y="303" font-size="12" fill="var(--muted-foreground)">RetrievalFactory (pluggable)</text>
+          </g>
+
+          <!-- llm_gateway -->
+          <g class="node-box" data-diagram="design" data-id="llm_gateway">
+            <rect class="box-bg" x="42" y="362" width="288" height="84" rx="10" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.8" />
+            <text x="56" y="385" font-size="13" font-weight="700" fill="var(--foreground)">llm_gateway/ (Cloud Mode)</text>
+            <text x="56" y="403" font-size="12" fill="var(--muted-foreground)">GeminiClient (google-genai SDK)</text>
+            <text x="56" y="421" font-size="12" fill="var(--muted-foreground)">Chat · Stream · Vision · Embeddings</text>
+            <text x="56" y="438" font-size="12" fill="var(--success)">No PyTorch / SentenceTransformers</text>
+          </g>
+
+          <!-- pgvector (NEW) -->
+          <g class="node-box" data-diagram="design" data-id="pgvector">
+            <rect class="box-bg" x="384" y="362" width="276" height="84" rx="10" fill="var(--background)" stroke="var(--success)" stroke-width="2.2" />
+            <text x="398" y="385" font-size="13" font-weight="700" fill="var(--success)">retrieval/pgvector_client.py [NEW]</text>
+            <text x="398" y="403" font-size="12" fill="var(--muted-foreground)">Implements BaseRetrievalClient</text>
+            <text x="398" y="421" font-size="12" fill="var(--muted-foreground)">pgvector Cosine + tsvector BM25</text>
+            <text x="398" y="438" font-size="12" fill="var(--muted-foreground)">Replaces OpenSearch in Option A</text>
+          </g>
+
+          <!-- ingestion -->
+          <g class="node-box" data-diagram="design" data-id="ingestion">
+            <rect class="box-bg" x="730" y="206" width="296" height="130" rx="10" fill="var(--background)" stroke="var(--chart-2)" stroke-width="1.8" />
+            <text x="744" y="230" font-size="13" font-weight="700" fill="var(--foreground)">ingestion/ (ETL Pipeline)</text>
+            <text x="744" y="249" font-size="12" fill="var(--muted-foreground)">Connectors: File, URL, API, SQL, S3…</text>
+            <text x="744" y="267" font-size="12" fill="var(--muted-foreground)">Parsers: PDF, DOCX, HTML, Vision LLM</text>
+            <text x="744" y="285" font-size="12" fill="var(--muted-foreground)">Chunker: Tables, Pages, Sections</text>
+            <text x="744" y="303" font-size="12" fill="var(--muted-foreground)">Enricher: Title, Dates, Keywords</text>
+            <text x="744" y="321" font-size="12" fill="var(--muted-foreground)">Indexers: Vector + BM25 + Jobs</text>
+          </g>
+
+          <!-- storage -->
+          <g class="node-box" data-diagram="design" data-id="storage">
+            <rect class="box-bg" x="730" y="362" width="296" height="84" rx="10" fill="var(--background)" stroke="var(--chart-2)" stroke-width="1.8" />
+            <text x="744" y="385" font-size="13" font-weight="700" fill="var(--foreground)">ingestion/storage/object_store.py</text>
+            <text x="744" y="403" font-size="12" fill="var(--muted-foreground)">S3ObjectStore → GCS S3-HMAC</text>
+            <text x="744" y="421" font-size="12" fill="var(--muted-foreground)">Archives Raw Binary + Parsed MD</text>
+            <text x="744" y="438" font-size="12" fill="var(--muted-foreground)">Powers /documents/{id}/download</text>
+          </g>
+
+          <!-- observability -->
+          <g class="node-box" data-diagram="design" data-id="observability">
+            <rect class="box-bg" x="54" y="514" width="212" height="90" rx="10" fill="var(--background)" stroke="var(--chart-4)" stroke-width="1.6" />
+            <text x="68" y="537" font-size="13" font-weight="700" fill="var(--foreground)">observability/</text>
+            <text x="68" y="555" font-size="12" fill="var(--muted-foreground)">metrics.py (/metrics)</text>
+            <text x="68" y="573" font-size="12" fill="var(--muted-foreground)">tracing.py (StageTimer/OTel)</text>
+            <text x="68" y="591" font-size="12" fill="var(--muted-foreground)">Cloud Run JSON Logs</text>
+          </g>
+
+          <!-- evaluation -->
+          <g class="node-box" data-diagram="design" data-id="evaluation">
+            <rect class="box-bg" x="292" y="514" width="234" height="90" rx="10" fill="var(--background)" stroke="var(--chart-4)" stroke-width="1.6" />
+            <text x="306" y="537" font-size="13" font-weight="700" fill="var(--foreground)">evaluation/</text>
+            <text x="306" y="555" font-size="12" fill="var(--muted-foreground)">PostgresMetricsStore (JSONB)</text>
+            <text x="306" y="573" font-size="12" fill="var(--muted-foreground)">Audit Logs &amp; Token Usage</text>
+            <text x="306" y="591" font-size="12" fill="var(--muted-foreground)">dataset_builder + ragas_runner</text>
+          </g>
+
+          <!-- shared -->
+          <g class="node-box" data-diagram="design" data-id="shared">
+            <rect class="box-bg" x="556" y="514" width="224" height="90" rx="10" fill="var(--background)" stroke="var(--chart-4)" stroke-width="1.6" />
+            <text x="570" y="537" font-size="13" font-weight="700" fill="var(--foreground)">shared/</text>
+            <text x="570" y="555" font-size="12" fill="var(--muted-foreground)">telemetry.py (Tokens/Latency)</text>
+            <text x="570" y="573" font-size="12" fill="var(--muted-foreground)">memory.py (Multi-Turn)</text>
+            <text x="570" y="591" font-size="12" fill="var(--muted-foreground)">security.py (PII Redaction)</text>
+          </g>
+
+          <!-- config -->
+          <g class="node-box" data-diagram="design" data-id="config">
+            <rect class="box-bg" x="816" y="514" width="210" height="90" rx="10" fill="var(--background)" stroke="var(--chart-4)" stroke-width="1.6" />
+            <text x="830" y="537" font-size="13" font-weight="700" fill="var(--foreground)">config/settings.py</text>
+            <text x="830" y="555" font-size="12" fill="var(--muted-foreground)">GlobalConfig (Env Switches)</text>
+            <text x="830" y="573" font-size="12" fill="var(--muted-foreground)">Local OpenSearch vs Cloud</text>
+            <text x="830" y="591" font-size="12" fill="var(--muted-foreground)">pgvector / Gemini / GCS</text>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- PANEL 2: SYSTEM DIAGRAM (PACKAGING & SERVER PLACEMENT)       -->
+    <!-- ============================================================ -->
+    <section id="panel-system" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-2.5 text-xs">
+        <span class="text-[var(--muted-foreground)]">
+          Shows exact <strong class="text-[var(--foreground)]">build packaging</strong> (what is inside vs. excluded from <code class="font-mono text-[var(--foreground)]">Dockerfile.cloud</code>) and <strong class="text-[var(--foreground)]">server placement</strong> across GCP &amp; free-tier services.
+        </span>
+        <span class="font-semibold text-[var(--success)]">Total Fixed Cost: $0.00 / month</span>
+      </div>
+
+      <!-- System SVG -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 overflow-x-auto">
+        <svg id="svg-system" viewBox="0 0 1080 680" class="w-full min-w-[820px] h-auto select-none">
+          <defs>
+            <marker id="sys-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--chart-1)" />
+            </marker>
+            <marker id="sys-arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--success)" />
+            </marker>
+            <marker id="sys-arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--warning)" />
+            </marker>
+          </defs>
+
+          <!-- Outer Cloud Region Box: Google Cloud (us-central1 Always Free) -->
+          <rect x="218" y="18" width="516" height="518" rx="14" fill="none" stroke="var(--chart-1)" stroke-width="1.6" stroke-dasharray="6 4" />
+          <text x="234" y="40" font-size="12" font-weight="700" fill="var(--chart-1)">GOOGLE CLOUD &amp; FIREBASE (us-central1 — Always Free Tier)</text>
+
+          <!-- Outer External Free-Tier Box -->
+          <rect x="758" y="18" width="308" height="518" rx="14" fill="none" stroke="var(--success)" stroke-width="1.6" stroke-dasharray="6 4" />
+          <text x="774" y="40" font-size="12" font-weight="700" fill="var(--success)">EXTERNAL FREE-TIER APIs &amp; DBs ($0/mo)</text>
+
+          <!-- Packaging Strip at Bottom -->
+          <rect x="14" y="554" width="1052" height="112" rx="12" fill="none" stroke="var(--border)" stroke-dasharray="5 4" />
+          <text x="28" y="574" font-size="12" font-weight="700" fill="var(--muted-foreground)">BUILD &amp; PACKAGING PIPELINE (GitHub → Artifact Registry → Cloud Run + Firebase)</text>
+
+          <!-- ARROWS -->
+          <g id="system-edges">
+            <!-- Browser -> Firebase -->
+            <path class="edge-path" data-from="sys-browser" data-to="sys-firebase"
+              d="M 188 122 L 240 122" stroke="var(--chart-1)" stroke-width="2" fill="none" marker-end="url(#sys-arr)" />
+            <text x="195" y="112" font-size="12" fill="var(--muted-foreground)">HTTPS</text>
+
+            <!-- Firebase -> Cloud Run -->
+            <path class="edge-path" data-from="sys-firebase" data-to="sys-cloudrun"
+              d="M 476 164 L 476 196" stroke="var(--chart-1)" stroke-width="2" fill="none" marker-end="url(#sys-arr)" />
+            <text x="486" y="185" font-size="12" fill="var(--muted-foreground)">Rewrite /** → :8080 (SSE + API)</text>
+
+            <!-- Cloud Run -> Gemini -->
+            <path class="edge-path" data-from="sys-cloudrun" data-to="sys-gemini"
+              d="M 706 244 L 780 112" stroke="var(--success)" stroke-width="2" fill="none" marker-end="url(#sys-arr-green)" />
+            <!-- Cloud Run -> Neon Postgres -->
+            <path class="edge-path" data-from="sys-cloudrun" data-to="sys-neon"
+              d="M 706 292 L 780 264" stroke="var(--success)" stroke-width="2.2" fill="none" marker-end="url(#sys-arr-green)" />
+            <!-- Cloud Run -> Upstash Redis -->
+            <path class="edge-path" data-from="sys-cloudrun" data-to="sys-upstash"
+              d="M 706 346 L 780 416" stroke="var(--warning)" stroke-width="1.8" stroke-dasharray="5 3" fill="none" marker-end="url(#sys-arr-amber)" />
+
+            <!-- Cloud Run -> GCS -->
+            <path class="edge-path" data-from="sys-cloudrun" data-to="sys-gcs"
+              d="M 358 396 L 358 432" stroke="var(--chart-1)" stroke-width="1.9" fill="none" marker-end="url(#sys-arr)" />
+            <!-- Cloud Run -> Secrets/Logs -->
+            <path class="edge-path" data-from="sys-cloudrun" data-to="sys-gcpops"
+              d="M 594 396 L 594 432" stroke="var(--chart-1)" stroke-width="1.9" fill="none" marker-end="url(#sys-arr)" />
+
+            <!-- Packaging arrows -->
+            <path class="edge-path" data-from="sys-pkg-slim" data-to="sys-pkg-reg"
+              d="M 378 622 L 424 622" stroke="var(--chart-1)" stroke-width="1.8" fill="none" marker-end="url(#sys-arr)" />
+            <path class="edge-path" data-from="sys-pkg-reg" data-to="sys-pkg-local"
+              d="M 678 622 L 724 622" stroke="var(--border)" stroke-width="1.5" stroke-dasharray="4 3" fill="none" />
+          </g>
+
+          <!-- NODES -->
+          <!-- Browser -->
+          <g class="node-box" data-diagram="system" data-id="sys-browser">
+            <rect class="box-bg" x="18" y="72" width="170" height="100" rx="10" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.6" />
+            <text x="32" y="98" font-size="13" font-weight="700" fill="var(--foreground)">End Users / Admin</text>
+            <text x="32" y="118" font-size="12" fill="var(--muted-foreground)">Browser (Web Chat)</text>
+            <text x="32" y="136" font-size="12" fill="var(--muted-foreground)">API Clients (JWT/Key)</text>
+            <text x="32" y="154" font-size="12" fill="var(--muted-foreground)">Swagger /docs</text>
+          </g>
+
+          <!-- Firebase Hosting -->
+          <g class="node-box" data-diagram="system" data-id="sys-firebase">
+            <rect class="box-bg" x="242" y="64" width="464" height="100" rx="10" fill="var(--background)" stroke="var(--warning)" stroke-width="1.8" />
+            <text x="258" y="88" font-size="13" font-weight="700" fill="var(--foreground)">Firebase Hosting (Edge CDN · Optional)</text>
+            <text x="258" y="108" font-size="12" fill="var(--muted-foreground)">Packaged via: firebase.json + .firebaserc (no Node build needed)</text>
+            <text x="258" y="126" font-size="12" fill="var(--muted-foreground)">Serves SSL cert, custom domain (*.web.app), routes /** → Cloud Run</text>
+            <text x="258" y="146" font-size="12" font-weight="600" fill="var(--success)">Free Tier: 10 GB storage · 360 MB/day transfer ($0)</text>
+          </g>
+
+          <!-- Cloud Run Container -->
+          <g class="node-box" data-diagram="system" data-id="sys-cloudrun">
+            <rect class="box-bg" x="242" y="196" width="464" height="200" rx="12" fill="var(--background)" stroke="var(--chart-1)" stroke-width="2.2" />
+            <text x="258" y="220" font-size="13" font-weight="700" fill="var(--foreground)">Google Cloud Run Container (Dockerfile.cloud · Port 8080)</text>
+            <text x="258" y="239" font-size="12" fill="var(--muted-foreground)">Spec: 512 MiB RAM · 1 vCPU · min=0 (scale-to-zero) · max=2</text>
+
+            <!-- Inner Packaged Modules Grid -->
+            <rect x="258" y="252" width="208" height="54" rx="7" fill="var(--card)" stroke="var(--border)" />
+            <text x="268" y="272" font-size="12" font-weight="700" fill="var(--foreground)">app/ + static/ + schemas/</text>
+            <text x="268" y="292" font-size="12" fill="var(--muted-foreground)">FastAPI · UI · Auth · RateLimit</text>
+
+            <rect x="480" y="252" width="210" height="54" rx="7" fill="var(--card)" stroke="var(--border)" />
+            <text x="490" y="272" font-size="12" font-weight="700" fill="var(--foreground)">rag_graph/ + guardrails/</text>
+            <text x="490" y="292" font-size="12" fill="var(--muted-foreground)">Agentic Loop · Gate · SelfCheck</text>
+
+            <rect x="258" y="316" width="208" height="54" rx="7" fill="var(--card)" stroke="var(--border)" />
+            <text x="268" y="336" font-size="12" font-weight="700" fill="var(--foreground)">retrieval/ + llm_gateway/</text>
+            <text x="268" y="356" font-size="12" fill="var(--muted-foreground)">PgVectorClient · GeminiClient</text>
+
+            <rect x="480" y="316" width="210" height="54" rx="7" fill="var(--card)" stroke="var(--border)" />
+            <text x="490" y="336" font-size="12" font-weight="700" fill="var(--foreground)">ingestion/ + shared/ + eval/</text>
+            <text x="490" y="356" font-size="12" fill="var(--muted-foreground)">Parsers · Upload · Audit · OTel</text>
+
+            <text x="258" y="388" font-size="12" font-weight="600" fill="var(--success)">Always Free: 2M req/mo · 360k GB-s · 180k vCPU-s ($0)</text>
+          </g>
+
+          <!-- GCS -->
+          <g class="node-box" data-diagram="system" data-id="sys-gcs">
+            <rect class="box-bg" x="242" y="432" width="224" height="86" rx="10" fill="var(--background)" stroke="var(--chart-2)" stroke-width="1.6" />
+            <text x="256" y="454" font-size="13" font-weight="700" fill="var(--foreground)">Cloud Storage (GCS)</text>
+            <text x="256" y="472" font-size="12" fill="var(--muted-foreground)">Raw + Parsed Doc Archive</text>
+            <text x="256" y="490" font-size="12" fill="var(--muted-foreground)">Via S3ObjectStore (HMAC)</text>
+            <text x="256" y="508" font-size="12" font-weight="600" fill="var(--success)">Always Free: 5 GB ($0)</text>
+          </g>
+
+          <!-- Secret Manager + Cloud Logging -->
+          <g class="node-box" data-diagram="system" data-id="sys-gcpops">
+            <rect class="box-bg" x="482" y="432" width="224" height="86" rx="10" fill="var(--background)" stroke="var(--chart-4)" stroke-width="1.6" />
+            <text x="496" y="454" font-size="13" font-weight="700" fill="var(--foreground)">Secrets &amp; Cloud Logging</text>
+            <text x="496" y="472" font-size="12" fill="var(--muted-foreground)">GEMINI_API_KEY, DB URL</text>
+            <text x="496" y="490" font-size="12" fill="var(--muted-foreground)">Structured stdout Logs</text>
+            <text x="496" y="508" font-size="12" font-weight="600" fill="var(--success)">Free: 6 secrets · 50 GB logs</text>
+          </g>
+
+          <!-- External: Gemini API -->
+          <g class="node-box" data-diagram="system" data-id="sys-gemini">
+            <rect class="box-bg" x="780" y="64" width="268" height="114" rx="10" fill="var(--background)" stroke="var(--success)" stroke-width="1.8" />
+            <text x="794" y="88" font-size="13" font-weight="700" fill="var(--foreground)">Google Gemini API</text>
+            <text x="794" y="108" font-size="12" fill="var(--muted-foreground)">Chat + SSE: gemini-2.5-flash</text>
+            <text x="794" y="126" font-size="12" fill="var(--muted-foreground)">Vision OCR: gemini-2.5-flash</text>
+            <text x="794" y="144" font-size="12" fill="var(--muted-foreground)">Embed: gemini-embedding-001</text>
+            <text x="794" y="164" font-size="12" font-weight="600" fill="var(--success)">Free Tier Quota ($0)</text>
+          </g>
+
+          <!-- External: Neon / Supabase Postgres -->
+          <g class="node-box" data-diagram="system" data-id="sys-neon">
+            <rect class="box-bg" x="780" y="204" width="268" height="148" rx="10" fill="var(--background)" stroke="var(--success)" stroke-width="2.2" />
+            <text x="794" y="228" font-size="13" font-weight="700" fill="var(--foreground)">Neon / Supabase Postgres</text>
+            <text x="794" y="248" font-size="12" fill="var(--muted-foreground)">1 Unified Free Database:</text>
+            <text x="794" y="268" font-size="12" fill="var(--foreground)">• rag_chunks (pgvector HNSW)</text>
+            <text x="794" y="286" font-size="12" fill="var(--foreground)">• rag_chunks (tsvector BM25)</text>
+            <text x="794" y="304" font-size="12" fill="var(--foreground)">• rag_metrics (JSONB + Audit)</text>
+            <text x="794" y="322" font-size="12" fill="var(--muted-foreground)">Scale-to-zero / SSL pooled</text>
+            <text x="794" y="342" font-size="12" font-weight="600" fill="var(--success)">Free Forever: 500 MB ($0)</text>
+          </g>
+
+          <!-- External: Upstash Redis (Optional) -->
+          <g class="node-box" data-diagram="system" data-id="sys-upstash">
+            <rect class="box-bg" x="780" y="378" width="268" height="128" rx="10" fill="var(--background)" stroke="var(--warning)" stroke-width="1.6" stroke-dasharray="5 3" />
+            <text x="794" y="402" font-size="13" font-weight="700" fill="var(--foreground)">Cache / Memory / RateLimit</text>
+            <text x="794" y="422" font-size="12" fill="var(--muted-foreground)">Mode 1 (Simplest): In-Memory</text>
+            <text x="794" y="440" font-size="12" fill="var(--muted-foreground)">inside Cloud Run container</text>
+            <text x="794" y="460" font-size="12" fill="var(--muted-foreground)">Mode 2 (Multi-instance): Upstash</text>
+            <text x="794" y="478" font-size="12" fill="var(--muted-foreground)">Serverless Redis (rediss://)</text>
+            <text x="794" y="496" font-size="12" font-weight="600" fill="var(--success)">Free: 500k cmds/mo ($0)</text>
+          </g>
+
+          <!-- Packaging Strip Nodes -->
+          <g class="node-box" data-diagram="system" data-id="sys-pkg-slim">
+            <rect class="box-bg" x="28" y="586" width="350" height="68" rx="9" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.6" />
+            <text x="42" y="608" font-size="12.5" font-weight="700" fill="var(--foreground)">Dockerfile.cloud + requirements.cloud.txt</text>
+            <text x="42" y="626" font-size="12" fill="var(--muted-foreground)">Includes: FastAPI, LangGraph, google-genai, psycopg, pypdf</text>
+            <text x="42" y="644" font-size="12" fill="var(--success)">Excludes: torch, sentence-transformers (~250 MB image)</text>
+          </g>
+
+          <g class="node-box" data-diagram="system" data-id="sys-pkg-reg">
+            <rect class="box-bg" x="424" y="586" width="254" height="68" rx="9" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.6" />
+            <text x="438" y="608" font-size="12.5" font-weight="700" fill="var(--foreground)">GCP Artifact Registry</text>
+            <text x="438" y="626" font-size="12" fill="var(--muted-foreground)">Built via Cloud Build / gcloud</text>
+            <text x="438" y="644" font-size="12" fill="var(--success)">Free: 500 MB storage ($0)</text>
+          </g>
+
+          <g class="node-box" data-diagram="system" data-id="sys-pkg-local">
+            <rect class="box-bg" x="724" y="586" width="328" height="68" rx="9" fill="var(--background)" stroke="var(--border)" stroke-width="1.6" />
+            <text x="738" y="608" font-size="12.5" font-weight="700" fill="var(--foreground)">Local Docker (Unchanged!)</text>
+            <text x="738" y="626" font-size="12" fill="var(--muted-foreground)">Dockerfile + docker-compose.yml kept intact</text>
+            <text x="738" y="644" font-size="12" fill="var(--muted-foreground)">OpenSearch + Valkey + Postgres + Grafana</text>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <!-- Interactive Inspector Panel -->
+    <section id="inspector" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span id="insp-badge" class="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">Inspector</span>
+          <h2 id="insp-title" class="text-sm font-bold">Select any module or server above</h2>
+        </div>
+        <button id="insp-reset" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline hidden">
+          Clear selection
+        </button>
+      </div>
+      <p id="insp-desc" class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+        Click any box in the Design Diagram or System Diagram to highlight its direct links and view its exact files, packaging status, and Option A environment settings.
+      </p>
+      <div id="insp-meta" class="grid grid-cols-1 lg:grid-cols-4 gap-2.5 pt-1 hidden">
+        <div class="rounded-lg bg-[var(--background)] border border-[var(--border)] p-2.5 lg:col-span-2">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)] mb-1.5">Files / Artifact <span class="font-normal">(click any entry to view its README.md)</span></div>
+          <div id="insp-files" class="text-xs font-mono break-words"></div>
+        </div>
+        <div class="rounded-lg bg-[var(--background)] border border-[var(--border)] p-2.5">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)] mb-1">Key Env / Config</div>
+          <div id="insp-env" class="text-xs font-mono break-words"></div>
+        </div>
+        <div class="rounded-lg bg-[var(--background)] border border-[var(--border)] p-2.5">
+          <div class="text-xs font-semibold text-[var(--muted-foreground)] mb-1">Option A Notes</div>
+          <div id="insp-notes" class="text-xs text-[var(--foreground)]"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+
+  <!-- GitHub-Style README Preview Modal -->
+  <div id="readme-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-5" style="background: rgba(2, 6, 23, 0.75); backdrop-filter: blur(4px);">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- GitHub-style Top Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--border)] bg-[var(--background)]">
+        <div class="flex flex-wrap items-center gap-3 min-w-0">
+          <!-- Preview | Code segmented control -->
+          <div class="inline-flex rounded-md p-0.5 bg-[var(--card)] border border-[var(--border)] shrink-0">
+            <button id="modal-tab-preview" type="button"
+              class="px-2.5 py-1 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">
+              Preview
+            </button>
+            <button id="modal-tab-code" type="button"
+              class="px-2.5 py-1 rounded text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+              Code
+            </button>
+          </div>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="modal-readme-path" class="text-xs sm:text-sm font-mono font-bold truncate"></span>
+              <span id="modal-file-stats" class="text-xs text-[var(--muted-foreground)] font-mono"></span>
+            </div>
+            <div id="modal-clicked-entry" class="text-[11px] text-[var(--muted-foreground)] font-mono truncate"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="modal-copy-btn" type="button"
+            class="px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-[var(--foreground)]">
+            Copy Raw
+          </button>
+          <a id="modal-raw-link" href="#" target="_blank" rel="noopener"
+            class="px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-[var(--foreground)]">
+            Raw ↗
+          </a>
+          <button id="modal-close-btn" type="button"
+            class="px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] text-[var(--foreground)]">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Preview Pane -->
+      <div id="modal-preview-scroll" class="p-5 sm:p-8 overflow-y-auto flex-1 bg-[var(--card)]">
+        <article id="modal-readme-body" class="readme-body text-[var(--foreground)]"></article>
+      </div>
+
+      <!-- Raw Code Pane -->
+      <div id="modal-code-scroll" class="hidden overflow-auto flex-1 bg-[var(--background)] py-3">
+        <table id="modal-code-table" class="code-view-table"></table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const DETAILS = {
+        // Design nodes
+        ui: {
+          badge: "Frontend",
+          title: "app/static/index.html — Built-in Web Chat & Ingest UI",
+          desc: "Zero-build single-page HTML/JS console served directly by FastAPI at GET /. Connects to /chat/stream (SSE), /chat, /sessions/{id}, /feedback, /ingest/upload, /ingest/url, /ingest/api, and /ingest/documents.",
+          files: "app/static/index.html",
+          env: "CORS_ALLOWED_ORIGINS",
+          notes: "Served via Cloud Run behind Firebase Hosting CDN — no separate React/Node build pipeline required."
+        },
+        app: {
+          badge: "API Gateway",
+          title: "app/ — FastAPI HTTP Gateway",
+          desc: "Mounts all REST & SSE routers, enforces JWT/OIDC or API-Key authentication, per-tenant rate limiting, CORS, structured error handlers, and runs blocking retrieval/ingestion off the event loop via threadpool.",
+          files: "app/main.py, app/api/routes_{rag,ingest,feedback,observability}.py, app/core/{auth,rate_limit,errors}.py",
+          env: "AUTH_MODE=api_key|jwt, RATE_LIMIT_BACKEND=memory|redis",
+          notes: "Enable AUTH_MODE=api_key or jwt before exposing Cloud Run publicly to protect your Gemini API quota."
+        },
+        guardrails: {
+          badge: "Security",
+          title: "guardrails/ — Input & Output Safety",
+          desc: "Validates incoming queries for length and prompt-injection patterns (400 guardrail_violation) and sanitizes generated responses before returning or logging.",
+          files: "guardrails/checks.py",
+          env: "ENABLE_GUARDRAILS=true, MAX_QUERY_LENGTH=4000",
+          notes: "Pure Python stdlib — zero extra container weight."
+        },
+        schemas: {
+          badge: "Contracts",
+          title: "schemas/ — Pydantic v2 API DTOs",
+          desc: "Strict request/response models shared across FastAPI routes (APIChatRequest, UploadResponse, URLIngestRequest, APIIngestRequest, AuditLogResponse, TenantUsageSummary).",
+          files: "schemas/api.py, schemas/__init__.py",
+          env: "N/A (code-level DTOs)",
+          notes: "Auto-generates OpenAPI Swagger docs at /docs."
+        },
+        rag_graph: {
+          badge: "Orchestrator",
+          title: "rag_graph/ — LangGraph Agentic Orchestrator",
+          desc: "Stateful workflow with intent routing, standalone-preserving query rewrite, dynamic search strategy selector (hybrid/vector/bm25/multi_hop), multi-step plan→retrieve→reason→refine loop, confidence gating, citation fusion, self-check, and bounded fallback.",
+          files: "rag_graph/graph_builder.py, rag_graph/state.py, rag_graph/nodes/*.py, rag_graph/prompts/",
+          env: "ENABLE_CONFIDENCE_GATE=true, ENABLE_AGENTIC_ORCHESTRATOR=true, AGENT_MAX_STEPS=3",
+          notes: "Confidence gating skips LLM calls on out-of-domain queries, preserving Gemini free-tier quota."
+        },
+        retrieval: {
+          badge: "Retrieval",
+          title: "retrieval/ — Hybrid Search, RRF & Filtering",
+          desc: "Runs concurrent Vector + BM25 search with multi-tenant ACL filters, scale-invariant Reciprocal Rank Fusion (RRF), low-signal noise filtering, near-duplicate suppression, and query embedding caching.",
+          files: "retrieval/hybrid_retriever.py, retrieval/factory.py, retrieval/cache.py, retrieval/acl_filters.py",
+          env: "VECTOR_DB_PROVIDER=pgvector, BM25_DB_PROVIDER=pgvector, EMBEDDING_CACHE_BACKEND=memory",
+          notes: "In slim Cloud Run mode, reranker falls back cleanly to RRF (or optional Gemini rerank) without loading PyTorch."
+        },
+        llm_gateway: {
+          badge: "LLM Router",
+          title: "llm_gateway/ — Multi-Provider LLM & Embedding Router",
+          desc: "Unified interface for chat, token-by-token SSE streaming, Vision LLM image/scanned-PDF OCR, embeddings, and token accounting across Gemini, OpenAI, and Ollama.",
+          files: "llm_gateway/router.py, llm_gateway/gemini_client.py, llm_gateway/openai_client.py",
+          env: "DEFAULT_CHAT_PROVIDER=gemini, EMBEDDING_MODE=cloud, DEFAULT_EMBEDDING_PROVIDER=gemini",
+          notes: "Switching EMBEDDING_MODE=cloud removes PyTorch & SentenceTransformers, cutting image size by ~2.5 GB."
+        },
+        pgvector: {
+          badge: "NEW for Option A",
+          title: "retrieval/pgvector_client.py — Unified Postgres Vector + BM25 Adapter",
+          desc: "Single new module implementing BaseRetrievalClient on PostgreSQL: pgvector HNSW cosine search (<=>) + native Postgres full-text BM25 (tsvector/ts_rank_cd), tenant/ACL filters, delete_by_doc_id, and list_documents.",
+          files: "retrieval/pgvector_client.py (new) + 2-line registration in retrieval/factory.py",
+          env: "VECTOR_DB_PROVIDER=pgvector, BM25_DB_PROVIDER=pgvector, DATABASE_URL=postgresql://...",
+          notes: "Replaces OpenSearch in Option A while leaving OpenSearchClient & WeaviateClient 100% untouched for local Docker."
+        },
+        ingestion: {
+          badge: "Ingestion ETL",
+          title: "ingestion/ — Multi-Source Parsers, Chunking & Indexing",
+          desc: "Connects to Uploads, Web URLs, REST APIs, SQL, S3, Confluence, and Notion; parses PDF/DOCX/HTML/MD/TXT/Images; preserves tables & section titles; extracts structured metadata; indexes into pgvector/OpenSearch.",
+          files: "ingestion/connectors/*.py, ingestion/parsers/*.py, ingestion/chunking/*.py, ingestion/enrichment/*.py, ingestion/jobs/*.py",
+          env: "MAX_UPLOAD_SIZE_MB=25, INGESTION_QUEUE_BACKEND=memory|redis",
+          notes: "All HTTP upload, URL scraping, and REST API tabs work live inside Cloud Run."
+        },
+        storage: {
+          badge: "Archival",
+          title: "ingestion/storage/object_store.py — Raw & Parsed Archive",
+          desc: "Persists original uploaded binaries and clean parsed Markdown per tenant, powering GET /ingest/documents/{doc_id}/download and cleanup on DELETE.",
+          files: "ingestion/storage/object_store.py",
+          env: "OBJECT_STORE_BACKEND=s3, OBJECT_STORE_BUCKET=<gcs-bucket>, OBJECT_STORE_ENDPOINT_URL=https://storage.googleapis.com",
+          notes: "Cloud Run local disk is ephemeral — S3ObjectStore pointed at GCS HMAC gives 5 GB permanent Always Free archival."
+        },
+        observability: {
+          badge: "Observability",
+          title: "observability/ — Prometheus Metrics & OTel Tracing",
+          desc: "Exports thread-safe Prometheus counters/histograms at GET /metrics and provides StageTimer / optional OpenTelemetry OTLP tracing.",
+          files: "observability/metrics.py, observability/tracing.py",
+          env: "ENABLE_PROMETHEUS_METRICS=true, OTEL_ENABLED=false",
+          notes: "In Cloud Run, structured stdout logs flow automatically into GCP Cloud Logging (50 GB/mo free)."
+        },
+        evaluation: {
+          badge: "Telemetry & Eval",
+          title: "evaluation/ — PostgresMetricsStore, Audit & RAGAS Runner",
+          desc: "Persists PII-redacted requests, retrieved chunks, latencies, token usage, and feedback in PostgreSQL JSONB; powers /audit/logs, /audit/usage, dataset_builder, and LLM-judge CI evaluation.",
+          files: "evaluation/metrics_store.py, evaluation/dataset_builder.py, evaluation/ragas_runner.py",
+          env: "METRICS_STORE_BACKEND=postgres, DATABASE_URL=postgresql://...",
+          notes: "Shares the exact same free Neon/Supabase Postgres instance as pgvector_client.py!"
+        },
+        shared: {
+          badge: "Shared",
+          title: "shared/ — Telemetry, Multi-Turn Memory & PII Redaction",
+          desc: "Provides RAGTelemetryHandler (with prompt/completion token totals), Redis/InMemory conversation history stores, PII/token redaction regexes, and rotating logger.",
+          files: "shared/telemetry.py, shared/memory.py, shared/security.py, shared/logger_util.py",
+          env: "ENABLE_PII_REDACTION=true, CONVERSATION_MEMORY_BACKEND=memory|redis",
+          notes: "PII is redacted before writing to Postgres or Cloud Logging."
+        },
+        config: {
+          badge: "Config",
+          title: "config/settings.py — Environment-Driven Switching",
+          desc: "Single Pydantic Settings class switching cleanly between local Docker (OpenSearch + local BGE + Valkey) and Cloud Run Option A (pgvector + Gemini + GCS) with zero code edits.",
+          files: "config/settings.py",
+          env: "Loaded from .env locally or Cloud Run env vars / Secret Manager",
+          notes: "Guarantees 100% compatibility with your local Docker stack."
+        },
+
+        // System nodes
+        "sys-browser": {
+          badge: "Client Tier",
+          title: "End Users, Admin UI & API Consumers",
+          desc: "Users open https://<project>.web.app (or the direct Cloud Run *.run.app URL) for SSE chat, 3-tab document/URL/API ingestion, and document management; admins query /audit/logs and /audit/usage.",
+          files: "Served HTML: app/static/index.html",
+          env: "Send X-API-Key or Authorization: Bearer <JWT>",
+          notes: "Works over automatic HTTPS with zero client setup."
+        },
+        "sys-firebase": {
+          badge: "Edge CDN ($0)",
+          title: "Firebase Hosting — Optional Custom Domain & Edge Proxy",
+          desc: "Provides free SSL, clean *.web.app URL, and edge routing forwarding /** requests (including SSE /chat/stream) directly to your Cloud Run service in us-central1.",
+          files: "firebase.json, .firebaserc (new)",
+          env: "Blaze plan required to link Cloud Run (Always Free quota still applies)",
+          notes: "Optional: Cloud Run already gives you a free HTTPS *.run.app URL if you want to skip Firebase Hosting."
+        },
+        "sys-cloudrun": {
+          badge: "Compute Server ($0)",
+          title: "Google Cloud Run (us-central1) — Serverless Container",
+          desc: "Runs the single slim FastAPI container housing ALL Python modules (app, rag_graph, retrieval, llm_gateway, ingestion, guardrails, observability, evaluation, shared, config, schemas). Scales to 0 when idle.",
+          files: "Dockerfile.cloud, requirements.cloud.txt",
+          env: "PORT=8080, --memory=512Mi, --cpu=1, --min-instances=0, --max-instances=2",
+          notes: "Always Free: 2M requests, 360k GB-sec, 180k vCPU-sec/month. Set max-instances=2 + $1 budget alert."
+        },
+        "sys-gcs": {
+          badge: "Object Store ($0)",
+          title: "Google Cloud Storage (us-central1) — Permanent Doc Archive",
+          desc: "Stores raw uploaded binaries (PDF/DOCX/PNG/HTML) and parsed Markdown via GCS's S3-compatible HMAC API using your existing S3ObjectStore class.",
+          files: "Uses existing ingestion/storage/object_store.py (S3ObjectStore)",
+          env: "OBJECT_STORE_BACKEND=s3, OBJECT_STORE_ENDPOINT_URL=https://storage.googleapis.com",
+          notes: "Always Free: 5 GB Regional Standard Storage in us-central1/us-west1/us-east1."
+        },
+        "sys-gcpops": {
+          badge: "Ops & Secrets ($0)",
+          title: "GCP Secret Manager + Cloud Logging",
+          desc: "Injects GEMINI_API_KEY, DATABASE_URL, API_KEY, and GCS HMAC keys securely into Cloud Run at runtime; captures FastAPI stdout JSON logs automatically.",
+          files: "Wired via gcloud run deploy --set-secrets",
+          env: "Never bake .env into Dockerfile.cloud!",
+          notes: "Free tier: 6 active secret versions + 50 GB/month Cloud Logging."
+        },
+        "sys-gemini": {
+          badge: "AI Inference ($0)",
+          title: "Google Gemini API — Chat, Vision & Cloud Embeddings",
+          desc: "Handles all heavy ML inference off-container: answer generation + SSE streaming (gemini-2.5-flash), image/scanned-PDF OCR (gemini-2.5-flash), and 768/3072-dim embeddings (gemini-embedding-001).",
+          files: "llm_gateway/gemini_client.py",
+          env: "DEFAULT_CHAT_PROVIDER=gemini, EMBEDDING_MODE=cloud, DEFAULT_EMBEDDING_PROVIDER=gemini",
+          notes: "Eliminates GPU/PyTorch requirements from Cloud Run."
+        },
+        "sys-neon": {
+          badge: "Unified DB ($0)",
+          title: "Neon or Supabase PostgreSQL + pgvector",
+          desc: "Single serverless Postgres database storing BOTH searchable document chunks (pgvector HNSW embeddings + tsvector BM25 full-text index) AND rag_metrics JSONB telemetry/audit/feedback rows.",
+          files: "retrieval/pgvector_client.py (new) + evaluation/metrics_store.py (existing)",
+          env: "VECTOR_DB_PROVIDER=pgvector, BM25_DB_PROVIDER=pgvector, METRICS_STORE_BACKEND=postgres, DATABASE_URL=...",
+          notes: "Free Forever tier (500 MB) — replaces OpenSearch + local Postgres with zero paid GCP Cloud SQL."
+        },
+        "sys-upstash": {
+          badge: "State / Cache ($0)",
+          title: "In-Memory (Default) or Upstash Serverless Redis",
+          desc: "For 1 Cloud Run instance, built-in InMemory backends work at $0 with zero setup. If scaling to 2+ concurrent instances, point REDIS_URL to Upstash Free Tier for shared session memory, embedding cache, and rate limits.",
+          files: "retrieval/cache.py, shared/memory.py, app/core/rate_limit.py",
+          env: "EMBEDDING_CACHE_BACKEND=memory|redis, CONVERSATION_MEMORY_BACKEND=memory|redis, RATE_LIMIT_BACKEND=memory|redis",
+          notes: "Upstash Free Tier gives 500,000 commands/month over TLS (rediss://)."
+        },
+        "sys-pkg-slim": {
+          badge: "Packaging",
+          title: "Dockerfile.cloud + requirements.cloud.txt (Slim Image)",
+          desc: "Separate production Dockerfile for Cloud Run that omits torch, sentence-transformers, and fastembed — shrinking the container from ~3 GB to ~250 MB for 1–2 second cold starts.",
+          files: "Dockerfile.cloud, requirements.cloud.txt (new, additive)",
+          env: "CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}",
+          notes: "Non-root container user (appuser) compatible with Cloud Run & OpenShift."
+        },
+        "sys-pkg-reg": {
+          badge: "Registry ($0)",
+          title: "GCP Artifact Registry",
+          desc: "Stores the built ~250 MB Docker image in us-central1 for Cloud Run revisions and instant rollbacks.",
+          files: "Deployed via gcloud builds submit / gcloud run deploy",
+          env: "Keep only latest 1–2 image tags to stay under 500 MB free tier",
+          notes: "Always Free: 500 MB storage/month."
+        },
+        "sys-pkg-local": {
+          badge: "Local Dev",
+          title: "Local Docker Stack (100% Preserved)",
+          desc: "Your existing Dockerfile, requirements.txt, and docker-compose.yml (OpenSearch, Valkey, Postgres, Prometheus, Grafana, local BGE models) remain completely untouched.",
+          files: "Dockerfile, requirements.txt, docker-compose.yml",
+          env: "VECTOR_DB_PROVIDER=opensearch, EMBEDDING_MODE=local",
+          notes: "You can even test pgvector locally by swapping postgres image to pgvector/pgvector:pg16."
+        }
+      };
+
+      const tabDesign = document.getElementById("tab-design");
+      const tabSystem = document.getElementById("tab-system");
+      const panelDesign = document.getElementById("panel-design");
+      const panelSystem = document.getElementById("panel-system");
+
+      const inspBadge = document.getElementById("insp-badge");
+      const inspTitle = document.getElementById("insp-title");
+      const inspDesc = document.getElementById("insp-desc");
+      const inspMeta = document.getElementById("insp-meta");
+      const inspFiles = document.getElementById("insp-files");
+      const inspEnv = document.getElementById("insp-env");
+      const inspNotes = document.getElementById("insp-notes");
+      const inspReset = document.getElementById("insp-reset");
+
+      let activeTab = "design";
+      let selectedNode = null;
+      let activeFlow = "all";
+
+      function resetHighlights(diagram) {
+        const svg = document.getElementById(diagram === "design" ? "svg-design" : "svg-system");
+        svg.querySelectorAll(".node-box").forEach((el) => el.classList.remove("dimmed"));
+        svg.querySelectorAll(".edge-path").forEach((el) => {
+          el.classList.remove("dimmed", "active");
+        });
+      }
+
+      function applyFlowFilter(flow) {
+        activeFlow = flow;
+        selectedNode = null;
+        document.querySelectorAll(".flow-btn").forEach((btn) => {
+          const isMatch = btn.getAttribute("data-flow") === flow;
+          btn.classList.toggle("font-semibold", isMatch);
+          btn.classList.toggle("text-[var(--primary)]", isMatch);
+          btn.classList.toggle("underline", isMatch);
+          btn.classList.toggle("underline-offset-4", isMatch);
+          btn.classList.toggle("text-[var(--muted-foreground)]", !isMatch);
+        });
+
+        const svg = document.getElementById("svg-design");
+        if (flow === "all") {
+          resetHighlights("design");
+          return;
+        }
+
+        const connectedNodes = new Set();
+        svg.querySelectorAll(".edge-path").forEach((edge) => {
+          const match = edge.getAttribute("data-flow") === flow;
+          edge.classList.toggle("dimmed", !match);
+          edge.classList.toggle("active", match);
+          if (match) {
+            connectedNodes.add(edge.getAttribute("data-from"));
+            connectedNodes.add(edge.getAttribute("data-to"));
+          }
+        });
+        svg.querySelectorAll(".node-box").forEach((node) => {
+          node.classList.toggle("dimmed", !connectedNodes.has(node.getAttribute("data-id")));
+        });
+      }
+
+
+      const README_DOCS = {"README.md": "# RAG Platform\n\n[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)\n\nA modular, multi-tenant **Retrieval-Augmented Generation (RAG)** platform built with **FastAPI**, **LangGraph**, concurrent hybrid search with **Reciprocal Rank Fusion (RRF)** (**OpenSearch** / **Weaviate v4**), cross-encoder reranking, Vision LLM image extraction, safety guardrails, PII-safe telemetry, and a multi-provider **LLM Gateway** (OpenAI, Azure OpenAI, Google Gemini, and local Ollama / SentenceTransformers / FastEmbed).\n\n---\n\n## Architecture Overview\n\n```mermaid\nflowchart TD\n    subgraph Offline[\"Offline & Incremental Ingestion\"]\n        Sources[\"Document Sources<br/>(Filesystem, S3, Notion, Confluence)\"]\n        Parsers[\"Parsers<br/>(PDF + Vision Fallback, DOCX, MD, HTML, TXT, Images)\"]\n        Chunker[\"Semantic Chunker<br/>(Deterministic UUIDv5 + Page Metadata)\"]\n        Enrich[\"Metadata Enrichment &amp; LLM Summarization\"]\n        Indexers[\"Indexers<br/>(Vector, BM25, Metadata)\"]\n        Sources --> Parsers --> Chunker --> Enrich --> Indexers\n    end\n\n    subgraph Storage[\"Search &amp; Persistence\"]\n        VectorDB[(\"Vector + BM25 Index<br/>(OpenSearch / Weaviate)\")]\n        MetaDB[(\"Metadata Index<br/>(OpenSearch)\")]\n        MetricsDB[(\"Telemetry &amp; Feedback Store<br/>(PostgreSQL / SQLite)\")]\n    end\n\n    Indexers --> VectorDB\n    Indexers --> MetaDB\n\n    subgraph Online[\"Online Query Pipeline\"]\n        API[\"FastAPI Gateway + Auth + Guardrails<br/>(app/, guardrails/, schemas/)\"]\n        Graph[\"LangGraph Orchestrator<br/>(rag_graph/)\"]\n        Retriever[\"Hybrid Retriever (RRF) + BGE Reranker<br/>(retrieval/)\"]\n        Gateway[\"LLM Gateway &amp; Vision Router<br/>(llm_gateway/)\"]\n        Eval[\"Observability, PII Redaction &amp; Offline Eval<br/>(observability/, shared/, evaluation/)\"]\n\n        API --> Graph\n        Graph --> Retriever\n        Graph --> Gateway\n        Retriever --> VectorDB\n        Retriever --> Gateway\n        API --> Eval\n        Eval --> MetricsDB\n    end\n```\n\n*\\*Planned cloud connectors — see [ingestion/README.md](ingestion/README.md) for current implementation status.*\n\n---\n\n## Project Structure & Module Documentation\n\n| Module | Path | Status | Description |\n| :--- | :--- | :--- | :--- |\n| **API Gateway** | [`app/`](app/README.md) | Active | FastAPI app (built-in Web Chat UI at `/`, `/health`, `/ready`, `/chat`, `/chat/stream` SSE, `/sessions/{id}`, `/ingest/upload`, `/rag/query`, `/feedback`), `lifespan`, JWT/OIDC & API-key auth, per-tenant rate limiting, CORS, and structured error handlers. |\n| **Configuration** | [`config/`](config/README.md) | Active | Centralized `GlobalConfig` (`pydantic-settings` + `.env`), auto-resolved embedding dimensions, TLS/KNN settings, auth, guardrails, and metrics config. |\n| **Ingestion Pipeline** | [`ingestion/`](ingestion/README.md) | Active | Filesystem connector, PDF (with Vision fallback)/HTML/DOCX/MD/TXT/Vision LLM image parsers, idempotent UUIDv5 chunking, summarization, vector/BM25/metadata indexing, plus `batch_ingest`, `reindex`, and `watch_changes` jobs. |\n| **Retrieval Service** | [`retrieval/`](retrieval/README.md) | Active | Concurrent hybrid search with Reciprocal Rank Fusion (RRF), OpenSearch & Weaviate v4 clients with recursive ACL filters, `RetrievalFactory`, lazy BGE reranking, and domain models. |\n| **LLM Gateway** | [`llm_gateway/`](llm_gateway/README.md) | Active | Unified chat, embedding, reranking, and Vision LLM (`analyze_image`) router across OpenAI (`openai>=1.x`), Azure OpenAI, Gemini, Ollama, SentenceTransformers, and FastEmbed. |\n| **RAG Orchestrator** | [`rag_graph/`](rag_graph/README.md) | Active | LangGraph `StateGraph` (intent classification, query rewrite, retrieval, citation prompt fusion, generation, JSON self-check, bounded fallback retries, grounded `summarize`, extensible `tool_use`) and versioned prompt registry. |\n| **Guardrails** | [`guardrails/`](guardrails/README.md) | Active | Input validation (empty/max-length/prompt-injection checks) and output sanitization. |\n| **Observability** | [`observability/`](observability/README.md) | Active | Stage latency timing (`StageTimer`, `trace_stage`) with optional OpenTelemetry span emission. |\n| **Evaluation & Analytics** | [`evaluation/`](evaluation/README.md) | Active | Durable `SQLiteMetricsStore`, `LoggerMetricsStore`, PII-redacted JSONL `dataset_builder`, and offline `ragas_runner` evaluator. |\n| **Schemas** | [`schemas/`](schemas/README.md) | Active | Dedicated HTTP API DTOs (`APIChatRequest`, `APIChatResponse`, `FeedbackRequest`, `AuthContext`). |\n| **Shared Utilities** | [`shared/`](shared/README.md) | Active | Telemetry callback/recording (`RAGTelemetryHandler`), PII/secret redaction (`security.py`), and rotating colored/JSON logger (`logger_util.py`). |\n| **Tests** | [`tests/`](tests/README.md) | Active | Automated `pytest` suite (`test_p1_production.py`, `test_p2_production.py`). |\n| **Infrastructure** | [`infra/`](infra/README.md) | Partial | Local OpenSearch stack ([`docker-compose.yml`](docker-compose.yml)), production [`Dockerfile`](Dockerfile), and Terraform scaffolding (`infra/terraform/`). |\n\n### Supporting Files & Directories\n- [`ingestion.md`](ingestion.md) — Quick-start runbook for running batch, reindex, and incremental ingestion.\n- [`docker-compose.yml`](docker-compose.yml) — Local single-node OpenSearch (`2.19.1`) and optional OpenSearch Dashboards (`--profile dashboards`).\n- [`Dockerfile`](Dockerfile) — Non-root production container image with `/health` check.\n- `scratch/visualize_graph.py` — Standalone script that mocks heavy dependencies and prints a Mermaid diagram of the compiled LangGraph workflow.\n- `prompts/` — Empty top-level directory; active prompt templates and registry live in [`rag_graph/prompts/`](rag_graph/README.md#prompt-management).\n- `logs/` — Runtime logs (`logs/app.log`, `logs/app.json`) and default SQLite metrics DB (`logs/metrics.db`), ignored by `.gitignore`.\n\n---\n\n## Tech Stack\n\n- **API & Validation:** FastAPI, Uvicorn, Pydantic v2, `pydantic-settings`, `python-dotenv`\n- **Agentic Orchestration:** LangGraph, LangChain / `langchain-core`\n- **LLM, Vision & Embeddings:** OpenAI (`openai>=1.50`), Azure OpenAI, Google Gemini (`google-genai>=1.0`), Ollama (HTTP), SentenceTransformers, FastEmbed\n- **Search & Vector Backends:** OpenSearch (`opensearch-py`), Weaviate v4 (`weaviate-client`)\n- **Parsers:** `pypdf`, `python-docx`, stdlib `html.parser`, Vision LLM (`image_parser.py`)\n- **Testing & Resilience:** `pytest`, `httpx`, `tenacity`\n\n---\n\n## Getting Started\n\n### 1. Install Dependencies\n\n```bash\ncd rag-platform\npython -m venv .venv\n# Windows (PowerShell):\n.venv\\Scripts\\Activate.ps1\n# Linux / macOS:\n# source .venv/bin/activate\n\npip install -r requirements.txt\n```\n\n### 2. Start the Full Stack with Docker Compose\n\nRun the entire stack (**FastAPI + OpenSearch + Self-Hosted Valkey/Redis + PostgreSQL**) with one command:\n\n```bash\ndocker compose up -d --build\n# Or start only the backing databases if running uvicorn locally:\n# docker compose up -d opensearch redis postgres\n# Optional OpenSearch Dashboards on http://localhost:5601:\n# docker compose --profile dashboards up -d\n```\n\n### 3. Configure Environment Variables\n\nCreate or edit `rag-platform/.env` (see [`config/README.md`](config/README.md) for all options):\n\n```env\nDEFAULT_CHAT_PROVIDER=gemini\nDEFAULT_EMBEDDING_PROVIDER=local\nEMBEDDING_MODE=local\nLOCAL_EMBEDDING_MODEL=BAAI/bge-small-en-v1.5\n\nVECTOR_DB_PROVIDER=opensearch\nBM25_DB_PROVIDER=opensearch\nOPENSEARCH_URL=http://localhost:9200\nOPENSEARCH_USER=admin\nOPENSEARCH_PASSWORD=admin\n\nGEMINI_API_KEY=your-gemini-key\nOPENAI_API_KEY=your-openai-key\n\n# Optional production security\nREQUIRE_AUTH=false\nAPI_KEY=change-me\nENABLE_GUARDRAILS=true\nENABLE_PII_REDACTION=true\n```\n\n### 4. Ingest Documents\n\nSupports `.pdf` (with scanned-page Vision LLM fallback), `.docx`, `.md`/`.markdown`, `.html`/`.htm`, `.txt`, and images (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.bmp`, `.tiff`):\n\n```bash\npython -m ingestion.jobs.batch_ingest /path/to/docs --tenant_id default\n# Fast ingest without LLM chunk summaries:\npython -m ingestion.jobs.batch_ingest /path/to/docs --tenant_id default --skip_summary\n```\n\n### 5. Start the API Server\n\n```bash\nuvicorn app.main:app --reload --port 8000\n```\n\n- Built-in Web Chat & Document Upload UI: `http://localhost:8000/`\n- OpenAPI docs: `http://localhost:8000/docs`\n- Document upload endpoint: `POST /ingest/upload` (`GET /ingest/supported-types`)\n- Liveness / readiness probes: `GET /health`, `GET /ready`\n\n### 6. Run Tests & Offline Evaluation\n\n```bash\n# Run pytest suite\npytest -v\n\n# Export telemetry logs to JSONL and evaluate\npython -m evaluation.dataset_builder --output logs/eval_dataset.jsonl\npython -m evaluation.ragas_runner logs/eval_dataset.jsonl --output logs/eval_report.json\n```\n\n---\n\n## Remaining Roadmap\n\n- **Retrieval:** Optional semantic query-result caching and Cohere Rerank provider option.\n- **Cloud IaC:** Terraform / Helm / OpenShift deployment manifests in `infra/` once target cloud is chosen.\n\n---\n\n## License\n\nCopyright 2026 gitsabeer\n\nLicensed under the **Apache License, Version 2.0** — see [LICENSE](LICENSE) for full terms.\n", "app/README.md": "# `app` — API Gateway\n\nThe `app` module provides the public HTTP interface for the RAG platform using **FastAPI**. It wires together authentication, input/output guardrails, structured error handling, the LangGraph orchestrator (executed off the event loop via threadpool), stage latency/model telemetry, PII-safe logging, and asynchronous feedback persistence.\n\n---\n\n## Directory Structure\n\n```text\napp/\n├── main.py                  # FastAPI entrypoint, lifespan, /, /health, /ready, /chat, /chat/stream, router mounting\n├── static/\n│   └── index.html           # Built-in Web Chat UI (SSE streaming, citations, feedback, drag-and-drop upload)\n├── api/\n│   ├── routes_rag.py        # Mounted APIRouter for /rag/query & lazy cached get_rag_graph()\n│   ├── routes_ingest.py     # Mounted APIRouter for /ingest/upload & /ingest/supported-types\n│   └── routes_feedback.py   # Mounted APIRouter for /feedback & get_metrics_store()\n└── core/\n    ├── auth.py              # API-key / Bearer / JWT OIDC verification & AuthContext extraction\n    ├── rate_limit.py        # Per-tenant Redis/Valkey rate limiter (with in-memory fallback & 429 headers)\n    ├── errors.py            # Custom RAGPlatformError classes (400/401/429/503) & JSON exception handlers\n    ├── config.py            # Placeholder (global settings live in config/settings.py)\n    └── logging.py           # Placeholder (structured logging lives in shared/logger_util.py)\n```\n\n---\n\n## Active Endpoints\n\n| Method | Path | Request Model | Response Model | Description |\n| :--- | :--- | :--- | :--- | :--- |\n| `GET` | `/` | — | `text/html` | Built-in Web Chat UI (`app/static/index.html`) supporting live SSE streaming, multi-turn sessions, subject filtering, clickable citations, confidence badges, `/feedback` buttons, and drag-and-drop document upload. |\n| `GET` | `/health` | — | `{\"status\": \"ok\"}` | Liveness health check (`app/main.py`). |\n| `GET` | `/ready` | — | `{\"status\": \"ready\"}` | Readiness probe verifying `get_rag_graph()` and `MetricsStore` resolve (`503` on failure). |\n| `POST` | `/chat` | `APIChatRequest` | `APIChatResponse` | Validates input via `guardrails`, loads/persists multi-turn `session_id` history, offloads `graph.invoke(...)` via `run_in_threadpool`, records latencies/models, and persists PII-redacted telemetry. |\n| `POST` | `/chat/stream` | `APIChatRequest` | `text/event-stream` (SSE) | Streams `metadata` → token-by-token `token` chunks via `LLMGateway.stream_chat()` → `done` SSE events with multi-turn `session_id` memory and PII-safe telemetry. |\n| `DELETE` | `/sessions/{session_id}` | — | JSON status object | Clears multi-turn conversation history for the authenticated tenant + `session_id`. |\n| `GET` | `/ingest/supported-types` | — | JSON object | Returns supported file extensions and `max_upload_size_mb`. |\n| `POST` | `/ingest/upload` | `multipart/form-data` (`file`, `subject`, `visibility`, `add_summary`, `async_ingest`, `tenant_id`) | `UploadResponse` | Validates extension & size, enforces tenant isolation & rate limits; indexes synchronously or stages & enqueues onto Redis Streams (`status=\"queued\"`, `job_id`) when `async_ingest=true`. |\n| `POST` | `/ingest/url` | `URLIngestRequest` (`urls`, `subject`, `max_depth`, `max_pages`) | `BatchIngestResponse` | Scrapes HTTP(S) web page(s) via `WebURLConnector`, archives raw/parsed copies, and indexes chunks into vector/BM25/metadata stores. |\n| `POST` | `/ingest/api` | `APIIngestRequest` (`endpoint_url`, `items_path`, `next_page_path`, `bearer_token`) | `BatchIngestResponse` | Fetches paginated JSON records via `RestAPIConnector`, archives raw/parsed copies, and indexes chunks. |\n| `GET` | `/ingest/documents` | Query: `subject`, `tenant_id`, `limit` | `DocumentListResponse` | Lists indexed documents (aggregated by `doc_id` with chunk count, subject, `doc_type`) scoped to the authenticated tenant. |\n| `GET` | `/ingest/documents/{doc_id}/download` | Query: `tenant_id` | Binary attachment | Downloads the archived raw document bytes from `ObjectStore` (`LocalObjectStore` or S3/MinIO) with strict JWT tenant isolation. |\n| `DELETE` | `/ingest/documents/{doc_id}` | Query: `tenant_id` | `DeleteDocumentResponse` | Deletes all chunks for `(tenant_id, doc_id)` across vector, BM25, metadata stores, and archived object storage. |\n| `POST` | `/rag/query` | `APIChatRequest` | Graph state dict | Mounted via `app/api/routes_rag.py` with `AuthContext`, guardrails, and threadpool execution. |\n| `POST` | `/feedback` | `FeedbackRequest` | JSON status object | Mounted via `app/api/routes_feedback.py`; PII-redacts notes, updates `MetricsStore`, and increments `rag_feedback_total`. |\n| `GET` | `/metrics` | — | `text/plain` (Prometheus) | Exports Prometheus counters & histograms (`rag_requests_total`, `rag_tokens_total`, `rag_request_duration_ms`, `rag_retrieval_confidence`, `rag_feedback_total`). |\n| `GET` | `/audit/logs` | Query: `tenant_id`, `user_id`, `doc_id`, `since`, `limit` | `AuditLogResponse` | PII-safe retrieval access audit trail (\"who saw which chunks when\") with strict JWT tenant isolation. |\n| `GET` | `/audit/usage` | Query: `tenant_id`, `limit` | `TenantUsageSummary` | Aggregated per-tenant token accounting (by model), P50/P95 stage latencies, and feedback counts. |\n\n---\n\n## Security, Error Handling & Dependency Injection\n\n- **Authentication (`app/core/auth.py`):** Supports three modes via `AUTH_MODE`:\n  - `none` (default): extracts optional `X-Tenant-Id`, `X-User-Id`, `X-User-Groups` headers with `GlobalConfig` fallbacks.\n  - `api_key`: constant-time verification of `X-API-Key` / `Authorization: Bearer <key>` + required `X-Tenant-Id`.\n  - `jwt`: cryptographic **JWT / OIDC** verification via `PyJWT` (`JWTVerifier`) supporting JWKS endpoints (`JWT_JWKS_URL` with caching & key rotation), static PEM public keys (`JWT_PUBLIC_KEY`), or explicit HS256 secrets (`JWT_SECRET_KEY`). Extracts `user_id`, `tenant_id` (including namespaced/nested claims), and `groups` strictly from verified claims—untrusted headers and JSON body overrides are ignored to prevent tenant/ACL spoofing.\n- **Guardrails (`guardrails/checks.py`):** Blocks blank, oversized, or prompt-injection queries (`400 guardrail_violation`) and sanitizes generated outputs.\n- **Rate Limiting (`app/core/rate_limit.py`):** Per-tenant rate limiting backed by self-hosted Redis/Valkey (with fail-open + `InMemoryRateLimiter` fallback), emitting `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and `429 rate_limit_exceeded` + `Retry-After`.\n- **CORS (`app/main.py`):** Configurable `CORSMiddleware` via `CORS_ALLOWED_ORIGINS`, `CORS_ALLOW_CREDENTIALS`, `CORS_ALLOWED_METHODS`, and `CORS_ALLOWED_HEADERS`.\n- **Structured Errors (`app/core/errors.py`):** Returns consistent `{\"error\": \"...\", \"detail\": \"...\"}` JSON payloads for `400`, `401`, `429`, `503`, and unhandled `500` errors without leaking tracebacks.\n- **Lazy Initialization:** `get_rag_graph()` (`app/api/routes_rag.py`) and `get_metrics_store()` (`app/api/routes_feedback.py`) use `@lru_cache`, enabling fast startup and clean `app.dependency_overrides` in `pytest`.\n\n---\n\n## Running Locally\n\nFrom `rag-platform/`:\n\n```bash\nuvicorn app.main:app --host 0.0.0.0 --port 8000 --reload\n```\n\n- Built-in Web Chat & Upload UI: `http://localhost:8000/`\n- OpenAPI Swagger docs: `http://localhost:8000/docs`\n", "config/README.md": "# `config` — Global Configuration\n\nThe `config` module centralizes application-wide settings using **Pydantic Settings** (`pydantic-settings`), automatically loading overrides from environment variables and `rag-platform/.env`.\n\n---\n\n## Files\n\n| File | Description |\n| :--- | :--- |\n| `settings.py` | Defines `GlobalConfig(BaseSettings)` and exports the singleton `global_config`. |\n\n---\n\n## Configuration Reference (`GlobalConfig`)\n\nAll settings are case-insensitive environment variables (e.g., `vector_db_provider` can be set as `VECTOR_DB_PROVIDER`). Unknown environment variables in `.env` are ignored (`extra = \"ignore\"`).\n\n### Retrieval & Multi-Tenancy\n\n| Field | Env Variable | Default | Description |\n| :--- | :--- | :--- | :--- |\n| `default_top_k` | `DEFAULT_TOP_K` | `5` | Default number of reranked chunks returned per query. |\n| `default_tenant_id` | `DEFAULT_TENANT_ID` | `\"default\"` | Fallback tenant identifier for ingestion and queries. |\n| `default_user_groups` | `DEFAULT_USER_GROUPS` | `[]` | Default ACL group memberships. |\n| `vector_db_provider` | `VECTOR_DB_PROVIDER` | `\"opensearch\"` | Vector backend provider (`\"opensearch\"` or `\"weaviate\"`). |\n| `bm25_db_provider` | `BM25_DB_PROVIDER` | `\"opensearch\"` | Keyword/BM25 backend provider (`\"opensearch\"` or `\"weaviate\"`). |\n| `index_name` | `INDEX_NAME` | `\"RAGChunk\"` | Default index/collection name (lowercased automatically by `OpenSearchClient`). |\n\n### OpenSearch Connection\n\n| Field | Env Variable | Default | Description |\n| :--- | :--- | :--- | :--- |\n| `opensearch_url` | `OPENSEARCH_URL` | `\"http://localhost:9200\"` | OpenSearch HTTP/HTTPS endpoint URL. |\n| `opensearch_user` | `OPENSEARCH_USER` | `\"admin\"` | Basic auth username. |\n| `opensearch_password` | `OPENSEARCH_PASSWORD` | `\"admin\"` | Basic auth password. |\n| `opensearch_verify_certs` | `OPENSEARCH_VERIFY_CERTS` | `True` | Enforce TLS certificate and hostname verification when `OPENSEARCH_URL` uses `https://`. |\n| `opensearch_knn_engine` | `OPENSEARCH_KNN_ENGINE` | `\"lucene\"` | OpenSearch KNN engine (`\"lucene\"`, `\"faiss\"`, or `\"nmslib\"`). |\n| `opensearch_knn_space_type` | `OPENSEARCH_KNN_SPACE_TYPE` | `\"cosinesimil\"` | Vector distance metric (`\"cosinesimil\"`, `\"l2\"`, `\"innerproduct\"`). |\n\n### Weaviate Connection\n\n| Field | Env Variable | Default | Description |\n| :--- | :--- | :--- | :--- |\n| `weaviate_url` | `WEAVIATE_URL` | `\"http://localhost:8080\"` | Weaviate Cloud or cluster URL (used when `weaviate_api_key` is set). |\n| `weaviate_api_key` | `WEAVIATE_API_KEY` | `None` | API key for Weaviate Cloud; if `None`, connects to local Weaviate. |\n| `weaviate_host` | `WEAVIATE_HOST` | `\"localhost\"` | Local Weaviate host. |\n| `weaviate_port` | `WEAVIATE_PORT` | `8080` | Local Weaviate HTTP port. |\n| `weaviate_grpc_port` | `WEAVIATE_GRPC_PORT` | `50051` | Local Weaviate gRPC port. |\n\n### Embeddings & Reranking\n\n| Field | Env Variable | Default | Description |\n| :--- | :--- | :--- | :--- |\n| `embedding_mode` | `EMBEDDING_MODE` | `\"local\"` | Embedding execution mode (`\"local\"` or `\"cloud\"`). |\n| `local_embedding_library` | `LOCAL_EMBEDDING_LIBRARY` | `\"sentence-transformers\"` | Local embedding backend (`\"sentence-transformers\"` or `\"fastembed\"`). |\n| `local_embedding_model` | `LOCAL_EMBEDDING_MODEL` | `\"BAAI/bge-small-en-v1.5\"` | HuggingFace/FastEmbed model ID for local embeddings. |\n| `embedding_dimension` | `EMBEDDING_DIMENSION` | `None` (auto-inferred) | Explicit vector dimension override; when `None`, `resolved_embedding_dimension` infers it from the active embedding model (e.g., `384` for `bge-small-en-v1.5`, `1536` for `text-embedding-3-small`). |\n| `reranker_model` | `RERANKER_MODEL` | `\"bge-reranker-base\"` | Cross-encoder reranker model identifier. |\n| `min_rerank_score` | `MIN_RERANK_SCORE` | `0.05` | Minimum reranked relevance probability to retain a chunk (`0.0` disables low-signal filtering). |\n| `dedupe_similarity_threshold` | `DEDUPE_SIMILARITY_THRESHOLD` | `0.90` | Token Jaccard threshold for suppressing near-duplicate chunks (`1.0` exact-only). |\n| `enable_confidence_gate` | `ENABLE_CONFIDENCE_GATE` | `True` | Short-circuit / abstain (or run fallback hook) when retrieval confidence is below threshold. |\n| `min_retrieval_confidence` | `MIN_RETRIEVAL_CONFIDENCE` | `0.15` | Minimum retrieval confidence required before invoking LLM generation. |\n| `enable_agentic_orchestrator` | `ENABLE_AGENTIC_ORCHESTRATOR` | `True` | Enable dynamic search strategy selection (`hybrid`/`vector`/`bm25`/`multi_hop`) and multi-step reasoning. |\n| `agent_max_steps` | `AGENT_MAX_STEPS` | `3` | Maximum sub-query hops in the multi-step agentic retrieval loop. |\n| `embedding_cache_backend` | `EMBEDDING_CACHE_BACKEND` | `\"redis\"` | Query embedding cache backend: `\"redis\"` (Valkey/Redis with automatic in-memory fallback), `\"memory\"`, or `\"none\"`. |\n| `redis_url` | `REDIS_URL` | `\"redis://localhost:6379/0\"` | Self-hosted Redis / Valkey connection URL. |\n| `embedding_cache_ttl_seconds` | `EMBEDDING_CACHE_TTL_SECONDS` | `3600` | TTL (seconds) for cached query embeddings. |\n| `embedding_cache_max_entries` | `EMBEDDING_CACHE_MAX_ENTRIES` | `2048` | Max entries for `InMemoryEmbeddingCache` LRU eviction. |\n| `conversation_memory_backend` | `CONVERSATION_MEMORY_BACKEND` | `\"redis\"` | Multi-turn session history backend: `\"redis\"` (Valkey/Redis with automatic in-memory fallback), `\"memory\"`, or `\"none\"`. |\n| `conversation_ttl_seconds` | `CONVERSATION_TTL_SECONDS` | `3600` | Session history TTL in seconds. |\n| `conversation_max_turns` | `CONVERSATION_MAX_TURNS` | `10` | Maximum user/assistant turn pairs retained per `(tenant_id, session_id)`. |\n\n### LLM Providers & Orchestration\n\n| Field | Env Variable | Default | Description |\n| :--- | :--- | :--- | :--- |\n| `default_chat_provider` | `DEFAULT_CHAT_PROVIDER` | `\"gemini\"` | Default chat provider (`\"openai\"`, `\"azure\"`, `\"gemini\"`, or `\"local\"`). |\n| `default_embedding_provider` | `DEFAULT_EMBEDDING_PROVIDER` | `\"local\"` | Default embedding provider (`\"openai\"`, `\"azure\"`, `\"gemini\"`, or `\"local\"`). |\n| `vision_provider` | `VISION_PROVIDER` | `None` | Vision LLM provider override for `image_parser` (falls back to `default_chat_provider`). |\n| `max_retries` | `MAX_RETRIES` | `2` | Maximum fallback retrieval retries in the LangGraph workflow. |\n| `openai_api_key` | `OPENAI_API_KEY` | `\"\"` | OpenAI API key. |\n| `openai_chat_model` | `OPENAI_CHAT_MODEL` | `\"gpt-4o\"` | Default OpenAI chat model. |\n| `openai_vision_model` | `OPENAI_VISION_MODEL` | `\"gpt-4o\"` | Default OpenAI vision model. |\n| `openai_embedding_model` | `OPENAI_EMBEDDING_MODEL` | `\"text-embedding-3-small\"` | Default OpenAI embedding model. |\n| `gemini_api_key` | `GEMINI_API_KEY` | `\"\"` | Google Gemini API key. |\n| `gemini_chat_model` | `GEMINI_CHAT_MODEL` | `\"gemini-2.0-flash\"` | Default Gemini chat model. |\n| `gemini_vision_model` | `GEMINI_VISION_MODEL` | `\"gemini-2.0-flash\"` | Default Gemini vision model. |\n| `local_chat_model` | `LOCAL_CHAT_MODEL` | `\"llama3.1:latest\"` | Default local Ollama chat model. |\n| `local_vision_model` | `LOCAL_VISION_MODEL` | `\"llama3.2-vision\"` | Default local Ollama vision model. |\n| `max_image_size_mb` | `MAX_IMAGE_SIZE_MB` | `20` | Maximum allowed image size (MB) for `image_parser`. |\n| `max_upload_size_mb` | `MAX_UPLOAD_SIZE_MB` | `25` | Maximum allowed file size (MB) for HTTP document uploads (`POST /ingest/upload`). |\n| `ingestion_queue_backend` | `INGESTION_QUEUE_BACKEND` | `\"redis\"` | Async ingestion queue backend (`\"redis\"` Streams with automatic `\"memory\"` fallback). |\n| `ingestion_stream_key` | `INGESTION_STREAM_KEY` | `\"rag:ingest:events\"` | Redis Stream key for queued `DocumentChangeEvent` jobs. |\n| `ingestion_dlq_stream_key` | `INGESTION_DLQ_STREAM_KEY` | `\"rag:ingest:dlq\"` | Dead-letter Redis Stream key for failed ingestion events. |\n| `ingestion_consumer_group` | `INGESTION_CONSUMER_GROUP` | `\"rag-ingest-workers\"` | Redis Streams consumer group name for horizontal ingestion workers. |\n| `upload_staging_dir` | `UPLOAD_STAGING_DIR` | `\"logs/uploads\"` | Local staging directory for async-uploaded files awaiting worker indexing. |\n| `object_store_backend` | `OBJECT_STORE_BACKEND` | `\"local\"` | Raw + parsed archival backend: `\"local\"`, `\"s3\"` (AWS S3 or MinIO), or `\"none\"`. |\n| `object_store_local_dir` | `OBJECT_STORE_LOCAL_DIR` | `\"logs/object_store\"` | Root directory for `LocalObjectStore` archival. |\n| `object_store_bucket` | `OBJECT_STORE_BUCKET` | `\"\"` | S3 / MinIO bucket name when `OBJECT_STORE_BACKEND=s3`. |\n| `object_store_prefix` | `OBJECT_STORE_PREFIX` | `\"rag-archive\"` | Key prefix inside the S3 / MinIO archival bucket. |\n| `object_store_endpoint_url` | `OBJECT_STORE_ENDPOINT_URL` | `\"\"` | Optional custom S3-compatible / MinIO endpoint URL. |\n| `object_store_region` | `OBJECT_STORE_REGION` | `\"\"` | Optional AWS region for `S3ObjectStore`. |\n| `auth_mode` | `AUTH_MODE` | `\"none\"` | Authentication mode: `\"none\"`, `\"api_key\"`, or `\"jwt\"`. |\n| `require_auth` | `REQUIRE_AUTH` | `False` | Legacy shorthand: when `True` and `AUTH_MODE=none`, enforces `\"api_key\"` mode. |\n| `api_key` | `API_KEY` | `\"\"` | Shared API key checked via constant-time comparison in `\"api_key\"` mode. |\n| `jwt_jwks_url` | `JWT_JWKS_URL` | `\"\"` | OIDC JWKS URL (e.g. Auth0, Cognito, Entra ID, Keycloak) for `\"jwt\"` mode. |\n| `jwt_public_key` | `JWT_PUBLIC_KEY` | `\"\"` | Optional static PEM public key for offline RS256/ES256 verification. |\n| `jwt_secret_key` | `JWT_SECRET_KEY` | `\"\"` | Optional HS256/HS384/HS512 shared secret (only allowed with symmetric `JWT_ALGORITHMS`). |\n| `jwt_algorithms` | `JWT_ALGORITHMS` | `[\"RS256\", \"ES256\"]` | Allowed JWT signing algorithms (`\"none\"` is always rejected). |\n| `jwt_issuer` | `JWT_ISSUER` | `\"\"` | Expected `iss` claim (enforced when non-empty). |\n| `jwt_audience` | `JWT_AUDIENCE` | `\"\"` | Expected `aud` claim (enforced when non-empty). |\n| `jwt_jwks_cache_ttl_seconds` | `JWT_JWKS_CACHE_TTL_SECONDS` | `300` | JWKS cache TTL in seconds. |\n| `jwt_leeway_seconds` | `JWT_LEEWAY_SECONDS` | `10` | Clock-skew leeway in seconds for `exp`. |\n| `jwt_user_claim` | `JWT_USER_CLAIM` | `\"sub\"` | Claim name/path for `user_id`. |\n| `jwt_tenant_claim` | `JWT_TENANT_CLAIM` | `\"tenant_id\"` | Claim name/path for `tenant_id` (supports exact namespaced keys and dot-paths). |\n| `jwt_groups_claim` | `JWT_GROUPS_CLAIM` | `\"groups\"` | Claim name/path for ACL groups (list or comma/space-delimited string). |\n| `jwt_require_tenant_claim` | `JWT_REQUIRE_TENANT_CLAIM` | `True` | Reject tokens missing the tenant claim when `True`. |\n| `enable_guardrails` | `ENABLE_GUARDRAILS` | `True` | Enable input validation (prompt-injection/length) and output sanitization. |\n| `enable_pii_redaction` | `ENABLE_PII_REDACTION` | `True` | Redact PII/tokens from telemetry logs and feedback notes before persistence. |\n| `max_query_length` | `MAX_QUERY_LENGTH` | `4000` | Maximum permitted user query character length. |\n| `rate_limit_enabled` | `RATE_LIMIT_ENABLED` | `True` | Enable per-tenant rate limiting on `/chat`, `/rag/query`, and `/feedback`. |\n| `rate_limit_backend` | `RATE_LIMIT_BACKEND` | `\"redis\"` | Rate limiter backend: `\"redis\"` (Valkey/Redis with automatic in-memory fallback), `\"memory\"`, or `\"none\"`. |\n| `rate_limit_requests_per_minute` | `RATE_LIMIT_REQUESTS_PER_MINUTE` | `60` | Maximum requests allowed per tenant per window. |\n| `rate_limit_window_seconds` | `RATE_LIMIT_WINDOW_SECONDS` | `60` | Rate limit window size in seconds. |\n| `cors_allowed_origins` | `CORS_ALLOWED_ORIGINS` | `[\"http://localhost:3000\", \"http://localhost:5173\", \"http://localhost:8000\"]` | Allowed browser origins for FastAPI `CORSMiddleware`. |\n| `cors_allow_credentials` | `CORS_ALLOW_CREDENTIALS` | `True` | Allow credentials on CORS requests (auto-disabled if `\"*\"` is in origins). |\n| `cors_allowed_methods` | `CORS_ALLOWED_METHODS` | `[\"GET\", \"POST\", \"OPTIONS\"]` | Allowed HTTP methods for CORS. |\n| `cors_allowed_headers` | `CORS_ALLOWED_HEADERS` | `[\"*\"]` | Allowed request headers for CORS. |\n\n### Metrics & Observability\n\n| Field | Env Variable | Default | Description |\n| :--- | :--- | :--- | :--- |\n| `metrics_store_backend` | `METRICS_STORE_BACKEND` | `\"sqlite\"` | Persistence backend for `MetricsStore` (`\"sqlite\"`, `\"postgres\"`, or `\"logger\"`). |\n| `metrics_db_path` | `METRICS_DB_PATH` | `\"logs/metrics.db\"` | File path for the `SQLiteMetricsStore` database. |\n| `database_url` | `DATABASE_URL` | `\"\"` | PostgreSQL connection string (e.g. `postgresql://rag:rag@localhost:5432/rag_metrics`) used when `METRICS_STORE_BACKEND=postgres`. |\n| `postgres_pool_min_size` | `POSTGRES_POOL_MIN_SIZE` | `1` | Minimum connections in `PostgresMetricsStore` pool. |\n| `postgres_pool_max_size` | `POSTGRES_POOL_MAX_SIZE` | `10` | Maximum connections in `PostgresMetricsStore` pool. |\n| `enable_prometheus_metrics` | `ENABLE_PROMETHEUS_METRICS` | `True` | Expose Prometheus text metrics at `GET /metrics`. |\n| `otel_enabled` | `OTEL_ENABLED` | `False` | Bootstrap OpenTelemetry SDK + OTLP trace exporter on FastAPI startup. |\n| `otel_service_name` | `OTEL_SERVICE_NAME` | `\"rag-platform\"` | OpenTelemetry `service.name` resource attribute. |\n| `otel_exporter_otlp_endpoint` | `OTEL_EXPORTER_OTLP_ENDPOINT` | `\"\"` | OTLP HTTP trace collector endpoint (e.g., `http://localhost:4318/v1/traces`). |\n\n---\n\n## Usage\n\n```python\nfrom config.settings import global_config\n\nprint(global_config.vector_db_provider)\nprint(global_config.default_chat_provider)\n```\n", "evaluation/README.md": "# `evaluation` — Quality Evaluation & Telemetry Persistence\n\nThe `evaluation` module implements the online/offline quality feedback loop: persisting request telemetry and user feedback from live API traffic, building curated evaluation datasets from production logs, and running automated RAG evaluation metrics (e.g., RAGAS).\n\n---\n\n## Directory Structure\n\n```text\nevaluation/\n├── metrics_store.py    # MetricsStore protocol, PostgresMetricsStore, SQLiteMetricsStore, & LoggerMetricsStore\n├── dataset_builder.py  # Exports PII-redacted JSONL evaluation datasets from SQLite or PostgreSQL\n└── ragas_runner.py     # Offline RAG evaluation runner (faithfulness, answer relevance, context coverage)\n```\n\n---\n\n## Components\n\n### `metrics_store.py` (Implemented)\n\nDefines the persistence contract injected via `app/api/routes_feedback.py` (`build_metrics_store()`):\n\n- **`MetricsStore(Protocol)`** — `log_request(entry)`, `update_feedback(request_id, feedback, notes)`, and `health_check()` (wired into `GET /ready`).\n- **`PostgresMetricsStore`** *(production multi-replica)* — Uses `psycopg_pool.ConnectionPool`, `TIMESTAMPTZ`, `JSONB` columns, `(tenant_id, timestamp DESC)` indexes, idempotent `ON CONFLICT` upserts, and `list_entries(...)`. Enabled with `METRICS_STORE_BACKEND=postgres` and `DATABASE_URL`.\n- **`SQLiteMetricsStore`** *(default local)* — Persists `RAGLogEntry` records and feedback updates to `global_config.metrics_db_path` (`logs/metrics.db`) with `list_entries(limit, tenant_id, only_with_feedback)`.\n- **`LoggerMetricsStore`** — Lightweight logger backend (`METRICS_STORE_BACKEND=logger`).\n\n### `dataset_builder.py` (Implemented)\n\nExports persisted telemetry logs (from either SQLite or PostgreSQL) into PII-redacted JSONL evaluation sets:\n\n```bash\n# From SQLite (default)\npython -m evaluation.dataset_builder --output logs/eval_dataset.jsonl --only_with_feedback\n\n# From PostgreSQL\npython -m evaluation.dataset_builder --backend postgres --database_url postgresql://rag:rag@localhost:5432/rag_metrics --output logs/eval_dataset.jsonl\n```\n\n### `ragas_runner.py` (Implemented)\n\nScores exported JSONL datasets across three modes (`heuristic`, `llm_judge`, or optional `ragas`) measuring `faithfulness`, `answer_relevance`, `context_coverage`, `retrieval_precision`, and `hallucination_rate`, with CI/CD quality gates (exits non-zero on failure):\n\n```bash\n# Offline zero-cost heuristic mode\npython -m evaluation.ragas_runner logs/eval_dataset.jsonl --output logs/eval_report.json\n\n# LLM-as-a-judge mode with CI regression gates\npython -m evaluation.ragas_runner logs/eval_dataset.jsonl \\\n  --mode llm_judge \\\n  --min_faithfulness 0.75 \\\n  --max_hallucination_rate 0.25 \\\n  --output logs/eval_report.json\n```\n\n---\n\n## Usage (`SQLiteMetricsStore`)\n\n```python\nfrom evaluation.metrics_store import SQLiteMetricsStore\nfrom shared.telemetry import RAGLogEntry\n\nstore = SQLiteMetricsStore(db_path=\"logs/metrics.db\")\nentry = RAGLogEntry(tenant_id=\"default\", query=\"How does hybrid retrieval work?\", final_answer=\"...\")\nstore.log_request(entry)\nstore.update_feedback(request_id=entry.request_id, feedback=1, notes=\"Accurate answer\")\n```\n", "guardrails/README.md": "# `guardrails` — Safety, Policy & PII Guardrails\n\nThe `guardrails` module provides pre-retrieval input validation and post-generation output sanitization enforced in `app/main.py` and `app/api/routes_rag.py`.\n\n---\n\n## Files\n\n| File | Description |\n| :--- | :--- |\n| `checks.py` | Implements `GuardrailResult`, `validate_input(query, max_length)` (blank/length checks and prompt-injection pattern detection), and `sanitize_output(answer, redact_sensitive)` (system-prompt leak stripping and optional PII redaction). |\n| `__init__.py` | Re-exports `GuardrailResult`, `validate_input`, and `sanitize_output`. |\n\n---\n\n## Configuration\n\nControlled via `GlobalConfig` (`config/settings.py`):\n- `ENABLE_GUARDRAILS` (default: `True`)\n- `MAX_QUERY_LENGTH` (default: `4000`)\n- `ENABLE_PII_REDACTION` (default: `True`)\n", "infra/README.md": "# `infra` — Infrastructure as Code & Containerization\n\nThe `infra` directory houses Infrastructure as Code (IaC) scaffolding (`terraform/`), complemented by the root containerization and local stack files.\n\n---\n\n## Existing Deployment Files\n\n- [`../Dockerfile`](../Dockerfile) — Non-root Python 3.12 production container image (with OpenShift `restricted-v2` group-`0` writable `/app/logs` and HuggingFace cache dir) and `/health` `HEALTHCHECK`.\n- [`../docker-compose.yml`](../docker-compose.yml) — Full-stack local orchestration (`docker compose up -d --build`) running FastAPI (`api` on `:8000` with persistent `hf-cache`), OpenSearch (`:9200`), self-hosted Valkey/Redis (`:6379`), PostgreSQL (`:5432`), optional OpenSearch Dashboards (`--profile dashboards`), and optional self-hosted **Prometheus (`:9090`) + Grafana OSS (`:3000`)** (`--profile monitoring`).\n\n## Directory Structure\n\n```text\ninfra/\n├── monitoring/\n│   ├── prometheus.yml                                           # Scrapes /metrics on api:8000 & host.docker.internal:8000\n│   └── grafana/\n│       ├── provisioning/datasources/prometheus.yml              # Auto-provisions Prometheus datasource\n│       ├── provisioning/dashboards/dashboards.yml               # Auto-loads dashboard JSONs\n│       └── dashboards/rag_platform_overview.json                # Prebuilt RAG Platform observability dashboard\n└── terraform/                                                   # Planned Terraform modules (currently empty)\n```\n\n---\n\n## Planned Scope\n\n- **Vector & BM25 Search:** Managed OpenSearch or Weaviate cluster provisioning, index policies, and networking.\n- **Object Storage:** S3 / Blob storage buckets for raw and parsed documents.\n- **Message Bus:** Kafka / Azure Service Bus / PubSub topics for incremental ingestion (`ingestion/jobs/watch_changes.py`).\n- **Cache & Persistence:** Redis (embedding/query caching) and managed SQL/warehouse metrics storage.\n- **Monitoring:** Dashboards, log sinks, and alerting rules wired to `observability/`.\n", "ingestion/README.md": "# `ingestion` — Document Ingestion & Indexing Pipeline\n\nThe `ingestion` module implements the end-to-end batch, reindex, and incremental document pipeline: loading raw documents/images, parsing them into clean text (including Vision LLM extraction), splitting into idempotent semantic chunks with page metadata, enriching with metadata and LLM summaries, and indexing into vector, BM25, and metadata stores.\n\n---\n\n## Pipeline Flow\n\n```mermaid\nflowchart LR\n    A[\"Connectors<br/>(RawDocument)\"] --> B[\"Parsers<br/>(PDF + Vision Fallback, HTML,<br/>DOCX, MD, TXT, Image)\"]\n    B --> C[\"Semantic Chunker<br/>(UUIDv5 + Page Metadata)\"]\n    C --> D[\"Enrichment<br/>(Metadata + Summary)\"]\n    D --> E1[\"Vector Indexer\"]\n    D --> E2[\"BM25 Indexer\"]\n    D --> E3[\"Metadata Indexer\"]\n```\n\n---\n\n## Submodules & Files\n\n### 1. `connectors/` — Document Sources\n\n| File | Status | Description |\n| :--- | :--- | :--- |\n| `filesystem.py` | Implemented | Provides `load_from_directory(root, source, tenant_id)` (streams `.pdf`, `.docx`, `.md`/`.markdown`, `.txt`, `.html`/`.htm`, and image files with MIME metadata) and `FilesystemConnector` (SHA-256 `doc_id` scanning). |\n| `s3.py` | Implemented | `S3Connector` / `load_from_s3` streams supported files from AWS S3 / S3-compatible buckets (lazy `boto3`, pagination, ETag versioning, tenant/ACL metadata). |\n| `notion.py` | Implemented | `NotionConnector` queries Notion databases and pages via REST API, recursively rendering blocks (headings, lists, code, tables) into Markdown `RawDocument`s. |\n| `confluence.py` | Implemented | `ConfluenceConnector` fetches pages by space key or CQL (Basic Auth or Bearer PAT) and emits wrapped HTML `RawDocument`s for `html_parser`. |\n| `web_url.py` | Implemented | `WebURLConnector` fetches HTTP/HTTPS URLs (with optional same-host depth crawling & scheme validation) into HTML/Markdown/text `RawDocument`s. |\n| `sql_connector.py` | Implemented | `SQLConnector` runs validated read-only `SELECT`/`WITH` queries on SQLite or PostgreSQL and converts rows into Markdown `RawDocument`s. |\n| `rest_api.py` | Implemented | `RestAPIConnector` fetches paginated JSON records from any REST API (`items_path`, `next_page_path`, Bearer/API-Key auth) into Markdown `RawDocument`s. |\n\n### 2. `parsers/` — Format Extraction\n\n| File | Status | Description |\n| :--- | :--- | :--- |\n| `dispatcher.py` | Implemented | `parse_document(doc, llm_gateway=None)` dispatches by `doc.metadata[\"ext\"]` to the format-specific parser, passing `llm_gateway` to `parse_pdf` and `parse_image`. |\n| `pdf_parser.py` | Implemented | `parse_pdf(doc, llm_gateway=None)` extracts per-page text with `[Page N]` markers via `pypdf.PdfReader`, tracks `page_count`, and falls back to `parse_image()` for scanned/image-only pages when `llm_gateway` is supplied. |\n| `docx_parser.py` | Implemented | `parse_docx(doc)` extracts paragraph text from `.docx` documents via `python-docx`. |\n| `markdown_parser.py` | Implemented | `parse_markdown(doc)` decodes `.md` / `.markdown` content into `ParsedDocument`. |\n| `html_parser.py` | Implemented | `parse_html(doc)` strips `<script>`, `<style>`, `<noscript>`, `<svg>`, and HTML tags via stdlib `HTMLParser`, unescapes entities, and extracts `<title>` into metadata. |\n| `text_parser.py` | Implemented | `parse_text(doc)` decodes plain `.txt` files into `ParsedDocument`. |\n| `image_parser.py` | Implemented | `parse_image(doc, llm_gateway)` uses a Vision LLM via `LLMGateway.analyze_image()` and the `image_extract` prompt to transcribe text, Markdown tables, and chart/diagram descriptions from `.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.bmp`, and `.tiff` files (with `max_image_size_mb` guardrails). |\n\n### 3. `chunking/` — Text Splitting\n\n| File | Status | Description |\n| :--- | :--- | :--- |\n| `semantic_chunker.py` | Implemented | `semantic_chunk(doc, max_chars=1200, overlap_chars=200)` performs section-aware paragraph chunking with deterministic RFC 4122 `uuid5` chunk & `parent_id` IDs, propagates `[Page N]` page numbers, document `title`, and active `section` headings (including onto table chunks), and delegates tables to `table_handler` (`has_table` metadata). |\n| `table_handler.py` | Implemented | Extracts Markdown & HTML tables (`extract_markdown_tables`, `html_tables_to_markdown`), segments prose vs. tables (`segment_text_and_tables`), and splits oversized tables while repeating the header row (`split_large_table`). |\n\n### 4. `enrichment/` — Metadata & Summarization\n\n| File | Status | Description |\n| :--- | :--- | :--- |\n| `metadata_enricher.py` | Implemented | `enrich_metadata(chunk, extra)` extracts structured `doc_type`, `source_type`, `title`, `section`, `parent_id`, `author`, `dates`, salient acronym-preserving `keywords`, `word_count`, and `char_count`. |\n| `summarizer.py` | Implemented | Uses `LLMGateway` and the `summary_enrich` prompt from `rag_graph.prompts` via `add_summaries(chunks, llm_gateway)`, `summarize_chunk(chunk, llm)`, and `summarize_document(doc, llm)`. |\n\n### 5. `indexing/` — Storage Writers\n\n| File | Status | Description |\n| :--- | :--- | :--- |\n| `vector_indexer.py` | Implemented | `index_vectors(chunks, embedding_client, vector_client, batch_size=32)` embeds chunk batches (supporting both `LLMGateway` and direct `EmbeddingClient`) and upserts vectors + ACL/tenant metadata into `VectorClient`. |\n| `bm25_indexer.py` | Implemented | `index_bm25(chunks, bm25_client)` indexes text and full ACL/tenant metadata via `BM25Client`. |\n| `metadata_indexer.py` | Implemented | `index_metadata(chunks, metadata_client, batch_size=100)` bulk-indexes chunk metadata (`id`, `doc_id`, `tenant_id`, `visible_to`, `visibility`, `order`, `version`) into a dedicated metadata index. |\n\n### 6. `jobs/` — Execution Entrypoints\n\n| File | Status | Description |\n| :--- | :--- | :--- |\n| `batch_ingest.py` | Implemented | Multi-source CLI (`--source filesystem\\|s3\\|confluence\\|notion\\|url\\|sql\\|api`) with optional raw+parsed `ObjectStore` archival (`--skip_archive` to disable). |\n| `reindex.py` | Implemented | Tenant reindex CLI with optional `--purge` (OpenSearch `delete_by_query` for `tenant_id`) before re-running `run_batch_ingest`. |\n| `watch_changes.py` | Implemented | Incremental ingestion via `DocumentChangeEvent`, `process_change_event(...)` (including real `delete_by_doc_id` across vector/BM25/metadata stores), SHA-256 diffing (`scan_changed_files`), and polling `watch_directory(...)`. |\n| `event_worker.py` | Implemented | Async event-driven ingestion worker (`RedisStreamIngestionQueue` with consumer groups + DLQ, `InMemoryIngestionQueue` fallback, `process_stream_batch`, and CLI `python -m ingestion.jobs.event_worker --consumer worker-1`). |\n\n### 7. `storage/` — Raw & Parsed Object Storage Archival\n\n| File | Status | Description |\n| :--- | :--- | :--- |\n| `object_store.py` | Implemented | `LocalObjectStore` (default local archive under `logs/object_store/`), `S3ObjectStore` (AWS S3 & self-hosted MinIO via `OBJECT_STORE_ENDPOINT_URL`), `NullObjectStore`, and `build_object_store()`. Archives both raw originals and parsed Markdown and powers `GET /ingest/documents/{doc_id}/download`. |\n\n---\n\n## CLI Usage\n\n```bash\n# Batch ingest from local directory\npython -m ingestion.jobs.batch_ingest ./path/to/documents \\\n  --vector_provider opensearch \\\n  --bm25_provider opensearch \\\n  --tenant_id default\n\n# Batch ingest from S3, Confluence, or Notion\npython -m ingestion.jobs.batch_ingest --source s3 --s3_bucket my-bucket --s3_prefix docs/ --tenant_id acme\npython -m ingestion.jobs.batch_ingest --source confluence --confluence_url https://org.atlassian.net/wiki --confluence_space ENG --tenant_id acme\npython -m ingestion.jobs.batch_ingest --source notion --notion_database_id <db-id> --tenant_id acme\n\n# Purge and reindex a tenant\npython -m ingestion.jobs.reindex ./path/to/documents --tenant_id default --purge\n```\n\n### `batch_ingest.py` Arguments\n\n| Argument | Default | Description |\n| :--- | :--- | :--- |\n| `docs_root` *(positional)* | *(required)* | Root directory containing documents/images to ingest. |\n| `--vector_provider` | `global_config.vector_db_provider` | Vector DB backend (`opensearch` or `weaviate`). |\n| `--bm25_provider` | `global_config.bm25_db_provider` | BM25 backend (`opensearch` or `weaviate`). |\n| `--tenant_id` | `global_config.default_tenant_id` | Tenant identifier for multi-tenant isolation. |\n| `--skip_summary` | `False` | Skip LLM-based chunk summarization during enrichment. |\n| `--skip_bm25` | `False` | Skip dedicated BM25 indexing (auto-skipped when `vector_provider == bm25_provider`). |\n| `--skip_metadata` | `False` | Skip dedicated OpenSearch `rag_metadata` indexing. |\n\n---\n\n## Remaining TODOs\n\n- Connect `watch_changes.py` `process_change_event()` to a Kafka / Service Bus consumer for distributed streaming ingestion.\n- Add CLI `--source` flags in `batch_ingest.py` to invoke `S3Connector`, `ConfluenceConnector`, and `NotionConnector` directly from the CLI.\n", "llm_gateway/README.md": "# `llm_gateway` — Multi-Provider LLM, Embedding, Rerank & Vision Gateway\n\nThe `llm_gateway` module provides a unified abstraction and routing layer over cloud and local AI providers for **chat completions**, **text embeddings**, **LLM-based reranking**, and **Vision LLM image analysis**. It decouples the RAG graph, retrieval service, and ingestion pipeline from vendor-specific SDKs.\n\n---\n\n## Directory Structure\n\n```text\nllm_gateway/\n├── base.py                    # Protocols (ChatClient, EmbeddingClient, RerankClient, VisionClient, LLMClient)\n├── router.py                  # LLMGateway router, LLMConfig policies, and LLMProviderFactory cache\n├── openai_client.py           # OpenAIClient via openai>=1.x SDK (chat, embed, vision, JSON rerank)\n├── azure_client.py            # AzureOpenAIClient (ChatRequest/EmbeddingRequest + legacy support, tenacity retries)\n├── gemini_client.py           # GeminiClient via google-genai SDK (chat, batch embed, vision, LLM rerank)\n├── local_client.py            # LocalOllamaClient / LocalClient (Ollama HTTP API via requests: chat, embed, vision, rerank)\n└── local_embedding_client.py  # LocalEmbeddingClient (sentence-transformers or fastembed)\n```\n\n---\n\n## Protocols (`base.py`)\n\n| Protocol | Method Signature | Description |\n| :--- | :--- | :--- |\n| `ChatClient` | `chat(req: ChatRequest) -> ChatResponse` | Standard chat completion interface. |\n| `StreamingChatClient` | `stream_chat(req: ChatRequest) -> Iterator[str]` | Live token-by-token streaming interface (Gemini, OpenAI, Ollama, `LLMGateway`). |\n| `EmbeddingClient` | `embed(req: EmbeddingRequest) -> EmbeddingResponse` | Batch text embedding interface. |\n| `RerankClient` | `rerank(req: RerankRequest) -> RerankResult` | Relevance scoring / reranking interface. |\n| `VisionClient` | `analyze_image(req: VisionRequest) -> VisionResponse` | Multimodal Vision LLM image extraction interface. |\n| `LLMClient` | `chat(messages: list[dict], **kwargs) -> LLMResponse` | Legacy dict-message chat protocol also supported by `AzureOpenAIClient`. |\n\n---\n\n## Provider Clients\n\n| Client | File | Capabilities | Default Models | Resilience |\n| :--- | :--- | :--- | :--- | :--- |\n| `OpenAIClient` | `openai_client.py` | Chat, Embed, Vision, LLM Rerank | `gpt-4o`, `text-embedding-3-small` | Exponential backoff (`max_retries=3`, `timeout=30s`) |\n| `AzureOpenAIClient` | `azure_client.py` | Chat, Embed | Deployment names passed at init | `tenacity` random exponential retry (up to 3 attempts) |\n| `GeminiClient` | `gemini_client.py` | Chat, Batch Embed, Vision, LLM Rerank | `gemini-2.5-flash`, `text-embedding-004` | Exponential backoff (`max_retries=3`, `timeout=30s`) |\n| `LocalOllamaClient` (`LocalClient`) | `local_client.py` | Chat, Embed, Vision, Rerank | `llama3.1:latest`, `nomic-embed-text`, `llama3.2-vision` (`http://localhost:11434`) | Configurable HTTP timeout (`30s`) |\n| `LocalEmbeddingClient` | `local_embedding_client.py` | Embed | `BAAI/bge-small-en-v1.5` (`sentence-transformers` or `fastembed`) | In-process local execution |\n\n---\n\n## Routing & Factory (`router.py`)\n\n### `LLMGateway`\n\nCentral entry point supporting `\"openai\"`, `\"azure\"`, `\"gemini\"`, and `\"local\"`:\n\n- **`chat(req, provider=None, use_case=None)`** — Routes by explicit `provider`, `use_case` policy (`\"cheap\"` → `\"local\"`, `\"high_quality\"` → `\"gemini\"`), or `global_config.default_chat_provider`.\n- **`embed(req, provider=None, use_case=None)`** / **`get_embedding_client(provider=None)`** — Uses a lazily cached `LocalEmbeddingClient` when `EMBEDDING_MODE=local` (`sentence-transformers` / `fastembed`), or routes to configured cloud providers (`openai`, `azure`, `gemini`) when `EMBEDDING_MODE=cloud`.\n- **`analyze_image(req, provider=None)`** — Routes multimodal `VisionRequest` calls via `provider` → `global_config.vision_provider` → `default_chat_provider`.\n- **`rerank(req)`** — Selects the first configured client in priority order (`openai` → `local` → `gemini`).\n- **`route_chat` / `route_embed` / `route_rerank`** — Tenant- and use-case-aware lookup via `LLMConfig` and `LLMProviderFactory`.\n\n---\n\n## Usage Example\n\n```python\nfrom llm_gateway.router import LLMGateway\nfrom llm_gateway.openai_client import OpenAIClient\nfrom retrieval.models import ChatRequest, ChatMessage\n\ngateway = LLMGateway(\n    openai_client=OpenAIClient(\n        api_key=\"...\",\n        chat_model_default=\"gpt-4o\",\n        embedding_model_default=\"text-embedding-3-small\",\n    )\n)\n\nresponse = gateway.chat(\n    ChatRequest(messages=[ChatMessage(role=\"user\", content=\"Summarize hybrid search.\")]),\n    provider=\"openai\",\n)\nprint(response.content)\n```\n\n---\n\n## Remaining TODOs\n\n- Add token-usage & cost accounting metadata on `ChatResponse` / `VisionResponse`.\n", "observability/README.md": "# `observability` — Tracing, Metrics & Dashboards\n\nThe `observability` module provides stage latency timing and optional **OpenTelemetry** span instrumentation across the API Gateway, LangGraph orchestrator, and Retrieval Service.\n\n---\n\n## Files\n\n| File | Description |\n| :--- | :--- |\n| `tracing.py` | Implements `StageTimer`, `trace_stage(name, attributes)`, and `configure_otel(service_name, otlp_endpoint, fastapi_app)` (OTLP trace export + FastAPI auto-instrumentation when OpenTelemetry SDK packages are installed). |\n| `metrics.py` | Thread-safe Prometheus exposition registry (`RAGMetricsRegistry` / `metrics_registry`) tracking `rag_requests_total`, `rag_tokens_total` (per tenant & model), `rag_request_duration_ms` (P50/P95/P99 latency histogram), `rag_retrieval_confidence`, and `rag_feedback_total`, plus `estimate_tokens` and `compute_percentile`. |\n| `__init__.py` | Re-exports `StageTimer` and `trace_stage`. |\n\n---\n\n## Related Telemetry & Endpoints\n\n- [`../app/api/routes_observability.py`](../app/api/routes_observability.py) — Exposes `GET /metrics` (Prometheus text), `GET /audit/logs` (PII-safe retrieval access audit trail), and `GET /audit/usage` (per-tenant token usage & P50/P95 latency summary).\n- [`../shared/telemetry.py`](../shared/telemetry.py) — `RAGLogEntry`, `StageLatency`, `ModelUsage` (with `prompt_tokens`, `completion_tokens`, `total_tokens`), and `RAGTelemetryHandler`.\n- [`../evaluation/metrics_store.py`](../evaluation/metrics_store.py) — `PostgresMetricsStore` & `SQLiteMetricsStore` persisting captured latencies, token accounting, and feedback.\n- [`../infra/monitoring/`](../infra/monitoring/prometheus.yml) — Self-hosted Prometheus + Grafana OSS (`docker compose --profile monitoring up -d`) with auto-provisioned **RAG Platform — Observability & Token Usage** dashboard at `http://localhost:3000`.\n", "rag_graph/README.md": "# `rag_graph` — LangGraph Agentic RAG Orchestrator\n\nThe `rag_graph` module implements the stateful, agentic RAG workflow using **LangGraph** (`StateGraph`). It classifies user intent, rewrites queries for better recall, retrieves and fuses grounded context with citation tracking, generates answers, validates grounding via a JSON LLM self-check, runs a bounded query-refinement fallback loop, and supports grounded summarization and pluggable tool execution.\n\n---\n\n## Workflow Graph\n\n```mermaid\nflowchart TD\n    START([Start]) --> classify_intent\n\n    classify_intent -- \"intent: qa / search\" --> rewrite_query\n    classify_intent -- \"intent: summarize\" --> summarize[\"summarize<br/>(retrieve + LLM summary)\"]\n    classify_intent -- \"intent: tool\" --> tool_use[\"tool_use<br/>(pluggable tool registry)\"]\n\n    summarize --> END_NODE([END])\n    tool_use --> END_NODE\n\n    rewrite_query --> select_strategy[\"select_strategy<br/>(hybrid | vector | bm25 | multi_hop)\"]\n    select_strategy -- \"hybrid / vector / bm25\" --> retrieve_context\n    select_strategy -- \"multi_hop\" --> multi_step_retrieve[\"multi_step_retrieve<br/>(plan -> retrieve -> reason -> refine)\"]\n    retrieve_context -- \"low confidence / no chunks\" --> confidence_gate[\"confidence_gate<br/>(abstain or fallback tool)\"]\n    multi_step_retrieve -- \"low confidence / no chunks\" --> confidence_gate\n    confidence_gate --> END_NODE\n    retrieve_context -- \"confidence >= threshold\" --> build_prompt\n    multi_step_retrieve -- \"confidence >= threshold\" --> build_prompt\n    build_prompt --> generate_answer\n    generate_answer --> self_check\n\n    self_check -- \"not needs_rerun OR fallback_count >= max_retries\" --> END_NODE\n    self_check -- \"needs_rerun AND fallback_count < max_retries\" --> fallback\n\n    fallback -- \"fallback_count <= max_retries\" --> retrieve_context\n    fallback -- \"retries exhausted\" --> END_NODE\n```\n\n> Regenerate the live LangGraph Mermaid diagram at any time via `python scratch/visualize_graph.py`.\n\n---\n\n## Directory Structure\n\n```text\nrag_graph/\n├── graph_builder.py       # build_rag_graph() — wires nodes, bounded retry edges, summarize & tool_use\n├── state.py               # RAGState TypedDict flowing between graph nodes\n├── nodes/\n│   ├── __init__.py        # Re-exports all node functions\n│   ├── classify_intent.py # Classifies intent (qa | search | summarize | tool) via JSON parsing\n│   ├── rewrite_query.py   # Expands/disambiguates user query for retrieval\n│   ├── retrieve_context.py# Calls HybridRetriever with tenant/ACL state & records retrieval latency\n│   ├── build_prompt.py    # Formats [DOCUMENT N] citation blocks, citations list, and fused prompt\n│   ├── generate_answer.py # Generates grounded answer via LLMGateway & records generation latency/model\n│   ├── self_check.py      # Evaluates grounding -> dict state update (self_check_passed, needs_rerun, reasoning)\n│   └── fallback_logic.py  # Refines query using failure reasoning & increments fallback_count\n└── prompts/\n    ├── __init__.py        # load_prompts(), pre-loaded global prompt_registry, convenience exports\n    ├── registry.py        # PromptRegistry (versioning, tenant overrides, typed accessors)\n    ├── store.py           # PromptStore base interface & InMemoryPromptStore (list_available, get_versions)\n    └── templates/         # Versioned .txt prompt templates (*_v1.txt)\n```\n\n---\n\n## Graph State (`state.py`)\n\n`RAGState` (`TypedDict`, `total=False`) carries typed data across nodes:\n\n| Key | Type | Written By | Description |\n| :--- | :--- | :--- | :--- |\n| `query` | `str` | Caller | Original user query. |\n| `tenant_id`, `user_id`, `user_groups` | `Optional[str]` / `List[str]` | Caller | Multi-tenant identity and ACL group memberships. |\n| `filters`, `top_k` | `Dict[str, Any]` / `int` | Caller | Additional retrieval filters and top-K override. |\n| `intent`, `intent_reasoning`, `intent_confidence` | `str` / `str` / `float` | `classify_intent` | Classified intent (`qa`, `search`, `summarize`, `tool`), rationale, and confidence. |\n| `rewritten_query` | `str` | `rewrite_query`, `fallback` | Retrieval-optimized query. |\n| `search_strategy`, `strategy_reasoning` | `str` / `str` | `select_strategy` | Selected search mode (`hybrid`, `vector`, `bm25`, or `multi_hop`) and rationale. |\n| `plan`, `agent_steps` | `List[str]` / `List[Dict]` | `multi_step_retrieve` | Decomposed sub-queries and per-hop execution/refinement telemetry. |\n| `retrieved_chunks`, `retrieval_confidence`, `confidence_gated` | `List[Dict]` / `float` / `bool` | `retrieve_context`, `confidence_gate` | Filtered `RetrievedChunk` dicts, retrieval confidence score, and whether confidence gating triggered. |\n| `prompt`, `context_blocks`, `citations`, `citations_map` | `str` / `List` / `Dict` | `build_prompt` | Final prompt with numbered `[DOCUMENT N]` blocks and citation metadata. |\n| `answer`, `raw_completion` | `str` / `Any` | `generate_answer`, `summarize`, `tool_use` | Generated response and raw LLM gateway response object. |\n| `self_check_passed`, `needs_rerun`, `reasoning`, `self_check_confidence` | `bool` / `bool` / `str` / `float` | `self_check` | Grounding evaluation results driving the fallback loop. |\n| `fallback_count` | `int` | `fallback` | Bounded retry counter incremented on every fallback pass. |\n| `debug` | `Dict[str, Any]` | Multiple nodes | Retrieval diagnostics, fallback reasoning, `stage_latencies`, and `models_used`. |\n\n---\n\n## Graph Nodes (`nodes/` & `graph_builder.py`)\n\n1. **`classify_intent_node`** — Prompts the LLM with `intent_classifier` (`use_case=\"intent_classification\"`) and safely extracts JSON `{intent, confidence, reasoning}`. Defaults to `\"qa\"` on parse error.\n2. **`rewrite_query_node`** — Preserves exact user wording and acronyms on standalone first-turn queries (saving an LLM call); runs history-aware coreference rewriting via `query_rewrite` when `chat_history` is present.\n3. **`select_strategy_node`** — Deterministically selects the optimal search strategy (`bm25` for exact codes/quotes, `vector` for broad conceptual questions, `multi_hop` for comparative/multi-question prompts, `hybrid` default) with zero extra LLM calls.\n4. **`retrieve_context_node` / `multi_step_retrieve_node`** — Executes single-hop (`hybrid` / `vector` / `bm25`) or multi-step agentic (`plan → retrieve → reason → refine`) retrieval, merging deduplicated chunks across hops and recording retrieval latency.\n4. **`confidence_gate` (`should_gate_confidence`)** — Short-circuits generation when `ENABLE_CONFIDENCE_GATE=true` and `retrieval_confidence < MIN_RETRIEVAL_CONFIDENCE` (or no chunks survive filtering), returning `\"Not found in the provided context.\"` (or invoking an optional `low_confidence_fallback` tool) without wasting LLM calls.\n5. **`build_prompt_node`** — Formats `[DOCUMENT N]` citation blocks (preserving accurate `source` and `page` metadata), returns serialized `citations`, and formats `context_fusion` (or `summary_enrich` when `intent == \"summarize\"`).\n6. **`generate_answer_node`** — Wraps `llm_gateway.chat(..., use_case=\"rag_answer\")` with `trace_stage(\"llm_generation\")` and records latency and model name in `debug`.\n7. **`self_check_node`** — Evaluates grounding via `self_check_system` + `self_check` (aligned JSON format, with `\"yes\"`/`\"no\"` fallback) and returns a `dict` state update.\n8. **`fallback_logic_node`** — Refines the query using failure `reasoning` and increments `fallback_count`, guaranteeing termination at `max_retries`.\n9. **`_summarize_node` / `_tool_use_node`** — Executes real retrieval + confidence gating + grounded summarization for `\"summarize\"` intent, and invokes registered handlers from `build_rag_graph(..., tools=...)` for `\"tool\"` intent.\n\n---\n\n## Prompt Management (`prompts/`)\n\n`load_prompts()` populates an `InMemoryPromptStore` from `prompts/templates/` and returns a `PromptRegistry` supporting **versioning** (`v1`, `v2`, ...), `list_available()`, `get_versions()`, and **per-tenant overrides** (`tenant_id`).\n\n### Available Templates (`prompts/templates/`)\n\n| Registry Key | Template File | Purpose |\n| :--- | :--- | :--- |\n| `rag_core` | `rag_core_v1.txt` | System instructions enforcing grounded answers, inline `[index]` citations, and explicit refusal when unsupported. |\n| `context_fusion` | `context_fusion_v1.txt` | Formats `{query}` and `{context_blocks}` for grounded answer generation. |\n| `intent_classifier` | `intent_classifier_v1.txt` | JSON intent classification (`qa`, `summarize`, `search`, `tool`). |\n| `query_rewrite` | `query_rewrite_v1.txt` | Query expansion and disambiguation for retrieval. |\n| `self_check` | `self_check_v1.txt` | User prompt supplying `{query}`, `{answer}`, and `{context_blocks}` for JSON grounding verification. |\n| `self_check_system` | `self_check_syste_v1.txt` | System prompt requesting JSON `{is_grounded, reasoning, needs_rerun, confidence}`. |\n| `fall_back` | `fall_back_v1.txt` | Supplies original `{query}` and `{reasoning}` to refine a failed retrieval attempt. |\n| `fall_back_system` | `fall_back_system_v1.txt` | System prompt returning JSON `{rewritten_query, reasoning}`. |\n| `citation_normalize` | `citation_normalize_v1.txt` | Post-processing instructions to clean, order, and merge inline `[index]` citations. |\n| `summary_enrich` | `summary_enrich_v1.txt` | Generates 1–2 sentence chunk/document summaries during ingestion and summarize flows. |\n| `image_extract` | `image_extract_v1.txt` | Extracts visible text, Markdown tables, and chart/diagram descriptions from images via Vision LLM. |\n| *(unregistered)* | `metadata_enrichment_v1.txt` | Extracts a short title (max 8 words) for a document section. |\n\n---\n\n## Remaining TODOs\n\n- Add retrieval confidence gating between `retrieve_context` and `build_prompt` to skip generation or trigger web/fallback search on very low confidence.\n- Wire `citation_normalize` as an optional post-generation formatting node.\n", "retrieval/README.md": "# `retrieval` — Hybrid Search, Reranking & Data Models\n\nThe `retrieval` module handles online context retrieval: enforcing multi-tenant ACL filters, executing concurrent vector and BM25 searches across pluggable backends (**OpenSearch** or **Weaviate v4**), combining candidates via **Reciprocal Rank Fusion (RRF)**, applying cross-encoder reranking, and estimating retrieval confidence. It also defines the core Pydantic models shared across ingestion, retrieval, and LLM gateway components.\n\n---\n\n## Directory Structure\n\n```text\nretrieval/\n├── base.py               # Abstract BaseRetrievalClient interface\n├── factory.py            # Singleton RetrievalFactory managing backend clients\n├── hybrid_retriever.py   # HybridRetriever (cached query embed + concurrent vector/BM25 + RRF + rerank)\n├── cache.py              # Self-hosted Redis/Valkey + in-memory LRU/TTL query embedding cache\n├── vector_client.py      # VectorClient facade delegating to BaseRetrievalClient\n├── bm25_client.py        # BM25Client facade delegating to BaseRetrievalClient\n├── opensearch_client.py  # OpenSearchClient (HNSW KNN vector + BM25 + object metadata + ACL DSL)\n├── weaviate_client.py    # WeaviateClient (v4 batch upsert + near_vector + BM25 + recursive ACLs)\n├── reranker.py           # Lazy cross-encoder Reranker wrapper with safe score fallback\n├── bge_reranker.py       # BGERerankerClient using sentence-transformers CrossEncoder\n├── acl_filters.py        # Multi-tenant ACL filter builder and ACLFilter interface\n├── models.py             # Core Pydantic models (documents, chunks, retrieval, LLM, vision, citations)\n└── query_rewriter.py     # Placeholder (query rewriting is handled in rag_graph/nodes/rewrite_query.py)\n```\n\n---\n\n## Core Components\n\n### `HybridRetriever` (`hybrid_retriever.py`)\n\nExecutes the multi-stage online retrieval pipeline for a `RetrieveRequest`:\n\n1. **ACL Filter Construction:** Calls `build_acl_filters(tenant_id, user_id, user_groups)` (defaulting `tenant_id` / `user_id` safely) and merges with caller filters.\n2. **Query Embedding & Cache (`cache.py`):** Looks up `(model_name, normalized_query)` in `RedisEmbeddingCache` (self-hosted Valkey/Redis, failing open on outage and falling back to `InMemoryEmbeddingCache` if unavailable) before calling `LLMGateway.get_embedding_client()`. Records `debug[\"embedding_cache\"]` hit/backend status.\n3. **Concurrent Dual Search:** Executes `VectorClient.search` (`vector_k=20`) and `BM25Client.search` (`bm25_k=20`) in parallel using `ThreadPoolExecutor(max_workers=2)`.\n4. **Reciprocal Rank Fusion (`_merge_and_dedupe`):** Combines and deduplicates hits by `chunk_id` using scale-invariant RRF (`weight / (rrf_k + rank)`, default `rrf_k=60`) so unbounded BM25 scores cannot dominate cosine similarity scores.\n5. **Cross-Encoder Reranking (`_rerank`):** Sends candidates in a `RerankRequest` to `Reranker.rerank(...)` and selects the top `top_k` chunks.\n6. **Confidence Normalization (`_estimate_confidence`):** Computes calibrated top-chunk confidence (handles both `[0, 1]` probabilities and raw logits, or normalized RRF scores when fallback ranking is used) prior to noise filtering.\n7. **Low-Signal Filtering & Deduplication (`_filter_and_dedupe_chunks`):** Drops reranked noise chunks below `MIN_RERANK_SCORE` (default `0.05`) and suppresses exact/near-duplicate chunks above `DEDUPE_SIMILARITY_THRESHOLD` (default `0.90`), recording counts in `debug[\"filter\"]`.\n\n### Backend Clients & Factory\n\n- **`BaseRetrievalClient` (`base.py`):** Abstract contract requiring `search`, `upsert`, `index`, and `bulk_index`, plus lifecycle hooks `delete_by_doc_id` and `list_documents`.\n- **`RetrievalFactory` (`factory.py`):** Singleton factory caching one underlying client per `provider:index_name` pair. Exposes `get_vector_client()`, `get_bm25_client()`, and `get_metadata_client()`.\n- **`OpenSearchClient` (`opensearch_client.py`):**\n  - Auto-creates indices on initialization: KNN HNSW (dimension auto-resolved via `global_config.resolved_embedding_dimension`, `space_type=\"cosinesimil\"`, `engine=\"lucene\"`) with structured `{\"type\": \"object\", \"enabled\": True}` metadata mapping, or lightweight keyword mappings for `\"metadata\"` indices.\n  - Enforces TLS verification on `https://` URLs via `global_config.opensearch_verify_certs` and validates embedding dimensions before `upsert`.\n  - Uses `opensearchpy.helpers.bulk` for `upsert`, `bulk_index`, and `metadata_bulk_index`.\n  - Implements `delete_by_doc_id(doc_id, tenant_id)` (`delete_by_query` with `refresh=True`) and `list_documents(tenant_id, subject, limit)` (fast `terms` + `top_hits` aggregation excluding vector embeddings).\n  - Translates `$or`, `$and`, and `$in` ACL filter dicts into OpenSearch `bool` / `term` / `terms` DSL queries.\n- **`WeaviateClient` (`weaviate_client.py`):**\n  - Connects to Weaviate Cloud (`weaviate_api_key` set) or local Docker (`weaviate_host` / `weaviate_port` / `weaviate_grpc_port`), or accepts an injected client for testing.\n  - Uses Weaviate v4 `batch.add_object(properties=..., uuid=..., vector=...)` with JSON-serialized extra metadata parsed back into structured dicts on search.\n  - Implements `delete_by_doc_id(doc_id, tenant_id)` (`collection.data.delete_many`) and `list_documents(tenant_id, subject, limit)`.\n  - Recursively translates `$or`, `$and`, and `$in` ACL filters into Weaviate `Filter.any_of` / `Filter.all_of` / `contains_any`.\n\n### Reranking (`reranker.py`, `bge_reranker.py`)\n\n- `BGERerankerClient` wraps `sentence_transformers.CrossEncoder` (defaults to `BAAI/bge-reranker-base`) and supports both `RetrievedChunk` and `dict` inputs.\n- `Reranker` resolves model aliases (`bge-reranker-base` → `BAAI/bge-reranker-base`), initializes `BGERerankerClient` lazily on first call, and gracefully falls back to RRF score ordering if unavailable.\n\n---\n\n## Core Data Models (`models.py`)\n\n| Category | Models |\n| :--- | :--- |\n| **Ingestion & Storage** | `RawDocument`, `ParsedDocument`, `Chunk`, `RAGChunk` |\n| **Retrieval & Reranking** | `RetrieveRequest`, `RetrievedChunk`, `RetrieveResult`, `RerankRequest`, `RerankResult`, `SearchFilter` |\n| **LLM & Vision Gateway** | `ChatMessage`, `ChatRequest`, `ChatResponse`, `EmbeddingRequest`, `EmbeddingResponse`, `VisionRequest`, `VisionResponse` |\n| **Verification & Citations** | `SelfCheckResponse`, `Citation`, `FeedbackRequest` |\n\n*(HTTP API DTOs live in [`../schemas/README.md`](../schemas/README.md).)*\n\n---\n\n## Remaining TODOs\n\n- Add optional semantic query-result caching keyed by `(tenant_id, acl_hash, query_embedding)`.\n", "schemas/README.md": "# `schemas` — Shared API & Domain Contracts\n\nThe `schemas` module holds HTTP API DTOs and authentication context schemas, cleanly separated from internal LLM Gateway and retrieval models.\n\n---\n\n## Files\n\n| File | Description |\n| :--- | :--- |\n| `api.py` | Defines `AuthContext`, `APIChatRequest`, `APIChatResponse`, and `FeedbackRequest` used by `app/main.py`, `app/api/routes_rag.py`, and `app/core/auth.py`. |\n| `__init__.py` | Re-exports all API schema classes. |\n\n---\n\n## Related Models\n\n- [`../retrieval/models.py`](../retrieval/models.py) — Ingestion documents (`RawDocument`, `ParsedDocument`, `Chunk`, `RAGChunk`), retrieval/rerank models, and LLM Gateway contracts (`ChatMessage`, `ChatRequest`, `ChatResponse`, `EmbeddingRequest`, `EmbeddingResponse`, `VisionRequest`, `VisionResponse`).\n- [`../shared/telemetry.py`](../shared/telemetry.py) — Request telemetry models (`RAGLogEntry`, `StageLatency`, `ModelUsage`).\n", "shared/README.md": "# `shared` — Cross-Cutting Utilities & Telemetry\n\nThe `shared` module contains reusable infrastructure utilities shared across the API gateway, RAG orchestrator, retrieval service, ingestion pipeline, and evaluation modules.\n\n---\n\n## Directory Structure\n\n```text\nshared/\n├── telemetry.py    # RAGLogEntry models & RAGTelemetryHandler (LangChain callback)\n├── logger_util.py  # Colored console + rotating text & JSON file logging + timing decorator\n├── security.py     # PII/secret redaction (redact_pii, redact_structure) & constant-time comparison\n├── memory.py       # Multi-tenant Redis/Valkey + in-memory ConversationMemoryStore for session_id history\n├── constants.py    # Placeholder for platform-wide constants\n├── types.py        # Placeholder for shared type aliases\n└── utils.py        # Placeholder for general helper functions\n```\n\n---\n\n## Implemented Components\n\n### 1. Request Telemetry (`telemetry.py`)\n\nProvides automatic, non-intrusive telemetry capture for LangChain/LangGraph executions:\n\n- **Models:**\n  - `StageLatency(stage_name, duration_ms)` — Tracks per-stage execution timing.\n  - `ModelUsage(stage, model_name)` — Records which LLM models were invoked per stage.\n  - `RAGLogEntry` — Full request record (`request_id`, `tenant_id`, `user_id`, `timestamp`, `query`, `retrieved_chunks`, `final_answer`, `latencies`, `models_used`, `user_feedback`, `feedback_notes`).\n- **`RAGTelemetryHandler(BaseCallbackHandler)`** — Passed via `config={\"callbacks\": [handler]}` to graph execution and explicitly populated by `app/main.py`:\n  - `record_stage(stage_name, duration_ms)` / `record_model(stage, model_name)` — Records explicit stage latencies (`total_request`, `retrieval`, `llm_generation`) and models used from custom non-LangChain clients.\n  - `on_chain_start` / `on_chain_end`, `on_llm_start` / `on_llm_end`, `on_retriever_start` / `on_retriever_end` — LangChain callback hooks.\n\n### 2. Structured Logging (`logger_util.py`)\n\nProvides `get_logger(name: str)` and `@log_timing(logger, label=\"operation\")`:\n\n- **Console Handler (`INFO+`):** Human-readable colored output via `ColorFormatter` (uses `colorama` when installed).\n- **Rotating Plain-Text File (`DEBUG+`):** Writes to `logs/app.log` (5 MB max size, 5 backups).\n- **Rotating Structured JSON File (`INFO+`):** Writes timezone-aware UTC JSON lines (`timestamp`, `level`, `logger`, `message`, `module`, `line`) via `JsonFormatter` to `logs/app.json` (5 MB max size, 5 backups).\n- **`log_timing` Decorator:** Logs execution duration in seconds for wrapped synchronous functions.\n\n### 3. Security & PII Redaction (`security.py`)\n\n- `redact_pii(text)` — Masks emails, phone numbers, US SSNs, card numbers, Bearer tokens, and OpenAI/Google API keys.\n- `redact_structure(data)` — Recursively redacts strings inside nested dicts/lists (used before persisting `RAGLogEntry` to `MetricsStore`).\n- `constant_time_equals(a, b)` — Constant-time `hmac.compare_digest` secret verification used by `app/core/auth.py`.\n\n---\n\n## Usage Examples\n\n```python\nfrom shared.logger_util import get_logger, log_timing\n\nlogger = get_logger(__name__)\n\n@log_timing(logger, label=\"chunk_processing\")\ndef process():\n    logger.info(\"Processing chunks...\")\n```\n\n```python\nfrom shared.telemetry import RAGTelemetryHandler\n\nhandler = RAGTelemetryHandler(tenant_id=\"acme\", user_id=\"u_123\")\nfinal_state = await rag_graph.ainvoke({\"query\": \"...\"}, config={\"callbacks\": [handler]})\nentry = handler.log_entry\n```\n\n---\n\n## Planned Next Steps\n\n- Add chunk-level access audit logging helpers to `security.py`.\n- Consolidate shared enums, constants, and type aliases into `constants.py` and `types.py`.\n", "tests/README.md": "# `tests` — Automated Test Suite\n\nAutomated unit and API integration tests powered by `pytest`.\n\n---\n\n## Test Files\n\n| File | Coverage |\n| :--- | :--- |\n| `test_p1_production.py` | Weaviate v4 upsert & recursive ACL (`$or`/`$in`) filters, OpenSearch structured object metadata mapping, Reciprocal Rank Fusion (RRF), PII redaction, input/output guardrails, API-key authentication enforcement, `/health` & `/ready` probes, and PII-safe telemetry logging. |\n| `test_p2_production.py` | Clean HTML parsing, PDF per-page markers + scanned-page Vision LLM fallback + chunk page propagation, `SQLiteMetricsStore`, JSONL `dataset_builder`, offline `ragas_runner` evaluation, `watch_changes` incremental ingestion, real `summarize` graph path, and stage latency/model telemetry capture. |\n| `test_connectors_tables_gemini.py` | `GeminiClient` (`google-genai` chat, batch embed, vision, rerank), `S3Connector`, `ConfluenceConnector`, `NotionConnector`, `table_handler` Markdown/HTML extraction, header-repeating large table splits, and table-preserving `semantic_chunk`. |\n| `test_jwt_auth.py` | RS256/HS256 JWT & OIDC JWKS verification, expiration/issuer/audience/tamper/alg-confusion checks, nested/namespaced claim extraction, and anti-spoofing enforcement on `/chat` and `/rag/query`. |\n| `test_embedding_cache.py` | Embedding cache key normalization/model scoping, `InMemoryEmbeddingCache` LRU+TTL, `RedisEmbeddingCache` roundtrip & fail-open behavior, startup fallback, and `HybridRetriever` cache hit/miss verification. |\n| `test_postgres_metrics_store.py` | `PostgresMetricsStore` DDL initialization, `ON CONFLICT` JSONB upsert, feedback update, filtered `list_entries` + `dataset_builder` export, `health_check`, and FastAPI `GET /ready` `503` behavior on unhealthy DB. |\n| `test_rate_limit_cors.py` | Per-tenant `InMemoryRateLimiter` & `RedisRateLimiter` (fail-open + fallback), `X-RateLimit-*` & `429 Retry-After` responses on `/chat`, and FastAPI `CORSMiddleware` preflight verification. |\n| `test_streaming_memory.py` | Multi-tenant `InMemoryConversationStore` & `RedisConversationStore`, history-aware `rewrite_query` & `build_prompt`, `stream_chat` across Gemini/OpenAI/Ollama/`LLMGateway`, multi-turn `/chat`, `DELETE /sessions/{session_id}`, and `POST /chat/stream` SSE events. |\n| `test_upload_and_ui.py` | Built-in Web Chat UI (`GET /`), `GET /ingest/supported-types`, `POST /ingest/upload` Markdown & Vision LLM image indexing, file extension/empty/size validation, and JWT tenant isolation on upload. |\n| `test_phase_a_quality.py` | Section/title/`parent_id` propagation in `semantic_chunk`, structured `enrich_metadata` extraction, low-signal chunk filtering & near-duplicate suppression in `HybridRetriever`, and confidence gating in `rag_graph` & `POST /chat/stream`. |\n| `test_phase_b_lifecycle.py` | `OpenSearchClient` & `WeaviateClient` `delete_by_doc_id`/`list_documents`, real `watch_changes` deletion across stores, `GET /ingest/documents` & `DELETE /ingest/documents/{doc_id:path}` (including JWT tenant isolation), and `batch_ingest` `--source s3\\|confluence\\|notion` routing. |\n| `test_phase_c_observability.py` | Real token usage extraction across Gemini/OpenAI/Ollama, Prometheus `GET /metrics` registry & exposition format, `GET /audit/logs` (user/doc/since filters & JWT isolation), `GET /audit/usage` (per-tenant tokens & P50/P95 latencies), and `configure_otel` bootstrap. |\n| `test_phase_d_eval_and_worker.py` | LLM-as-a-judge evaluation & CI regression gates in `ragas_runner.py`, `RedisStreamIngestionQueue` (XGROUP/XADD/XREADGROUP/XACK/DLQ), `process_stream_batch` worker processing + DLQ routing, and end-to-end `POST /ingest/upload` with `async_ingest=true`. |\n| `test_connectors_and_archival.py` | `WebURLConnector` same-host crawling, read-only `SQLConnector` (SQLite + DDL/DML rejection), paginated `RestAPIConnector`, `LocalObjectStore` & `S3ObjectStore` archival, `GET /ingest/documents/{doc_id}/download` with JWT isolation, and `batch_ingest` `--source url\\|sql\\|api` routing. |\n| `test_agentic_orchestrator.py` | Dynamic search strategy selector (`bm25`, `vector`, `hybrid`, `multi_hop`), `HybridRetriever` strategy execution, multi-step `plan → retrieve → reason → refine` loop (with weak-hop refinement & fallback decomposition), and end-to-end multi-hop LangGraph synthesis. |\n\n---\n\n## Running Tests\n\n```bash\ncd rag-platform\npytest -v\n```\n"};
+      const NODE_FILES = {"ui": {"readme": "app/README.md", "entries": ["app/static/index.html", "app/README.md"]}, "app": {"readme": "app/README.md", "entries": ["app/api/routes_feedback.py", "app/api/routes_ingest.py", "app/api/routes_observability.py", "app/api/routes_rag.py", "app/core/auth.py", "app/core/config.py", "app/core/errors.py", "app/core/logging.py", "app/core/rate_limit.py", "app/main.py", "app/README.md"]}, "guardrails": {"readme": "guardrails/README.md", "entries": ["guardrails/__init__.py", "guardrails/checks.py", "guardrails/README.md"]}, "schemas": {"readme": "schemas/README.md", "entries": ["schemas/__init__.py", "schemas/api.py", "schemas/README.md"]}, "rag_graph": {"readme": "rag_graph/README.md", "entries": ["rag_graph/graph_builder.py", "rag_graph/nodes/__init__.py", "rag_graph/nodes/build_prompt.py", "rag_graph/nodes/classify_intent.py", "rag_graph/nodes/fallback_logic.py", "rag_graph/nodes/generate_answer.py", "rag_graph/nodes/multi_step_agent.py", "rag_graph/nodes/retrieve_context.py", "rag_graph/nodes/rewrite_query.py", "rag_graph/nodes/select_strategy.py", "rag_graph/nodes/self_check.py", "rag_graph/prompts/__init__.py", "rag_graph/prompts/registry.py", "rag_graph/prompts/store.py", "rag_graph/prompts/templates/citation_normalize_v1.txt", "rag_graph/prompts/templates/context_fusion_v1.txt", "rag_graph/prompts/templates/fall_back_system_v1.txt", "rag_graph/prompts/templates/fall_back_v1.txt", "rag_graph/prompts/templates/image_extract_v1.txt", "rag_graph/prompts/templates/intent_classifier_v1.txt", "rag_graph/prompts/templates/metadata_enrichment_v1.txt", "rag_graph/prompts/templates/query_rewrite_v1.txt", "rag_graph/prompts/templates/rag_core_v1.txt", "rag_graph/prompts/templates/self_check_syste_v1.txt", "rag_graph/prompts/templates/self_check_v1.txt", "rag_graph/prompts/templates/summary_enrich_v1.txt", "rag_graph/README.md", "rag_graph/state.py"]}, "retrieval": {"readme": "retrieval/README.md", "entries": ["retrieval/acl_filters.py", "retrieval/base.py", "retrieval/bge_reranker.py", "retrieval/bm25_client.py", "retrieval/cache.py", "retrieval/factory.py", "retrieval/hybrid_retriever.py", "retrieval/models.py", "retrieval/opensearch_client.py", "retrieval/query_rewriter.py", "retrieval/README.md", "retrieval/reranker.py", "retrieval/vector_client.py", "retrieval/weaviate_client.py"]}, "llm_gateway": {"readme": "llm_gateway/README.md", "entries": ["llm_gateway/azure_client.py", "llm_gateway/base.py", "llm_gateway/gemini_client.py", "llm_gateway/local_client.py", "llm_gateway/local_embedding_client.py", "llm_gateway/openai_client.py", "llm_gateway/README.md", "llm_gateway/router.py"]}, "pgvector": {"readme": "retrieval/README.md", "entries": ["retrieval/pgvector_client.py [Planned]", "retrieval/factory.py", "retrieval/base.py", "retrieval/README.md"]}, "ingestion": {"readme": "ingestion/README.md", "entries": ["ingestion/chunking/semantic_chunker.py", "ingestion/chunking/table_handler.py", "ingestion/connectors/confluence.py", "ingestion/connectors/filesystem.py", "ingestion/connectors/notion.py", "ingestion/connectors/rest_api.py", "ingestion/connectors/s3.py", "ingestion/connectors/sql_connector.py", "ingestion/connectors/web_url.py", "ingestion/enrichment/metadata_enricher.py", "ingestion/enrichment/summarizer.py", "ingestion/indexing/bm25_indexer.py", "ingestion/indexing/metadata_indexer.py", "ingestion/indexing/vector_indexer.py", "ingestion/jobs/batch_ingest.py", "ingestion/jobs/event_worker.py", "ingestion/jobs/reindex.py", "ingestion/jobs/watch_changes.py", "ingestion/parsers/dispatcher.py", "ingestion/parsers/docx_parser.py", "ingestion/parsers/html_parser.py", "ingestion/parsers/image_parser.py", "ingestion/parsers/markdown_parser.py", "ingestion/parsers/pdf_parser.py", "ingestion/parsers/text_parser.py", "ingestion/README.md"]}, "storage": {"readme": "ingestion/README.md", "entries": ["ingestion/storage/__init__.py", "ingestion/storage/object_store.py", "ingestion/README.md"]}, "observability": {"readme": "observability/README.md", "entries": ["observability/__init__.py", "observability/metrics.py", "observability/README.md", "observability/tracing.py"]}, "evaluation": {"readme": "evaluation/README.md", "entries": ["evaluation/dataset_builder.py", "evaluation/metrics_store.py", "evaluation/ragas_runner.py", "evaluation/README.md"]}, "shared": {"readme": "shared/README.md", "entries": ["shared/constants.py", "shared/logger_util.py", "shared/memory.py", "shared/README.md", "shared/security.py", "shared/telemetry.py", "shared/types.py", "shared/utils.py"]}, "config": {"readme": "config/README.md", "entries": ["config/README.md", "config/settings.py"]}, "sys-browser": {"readme": "app/README.md", "entries": ["app/static/index.html", "app/README.md", "README.md"]}, "sys-firebase": {"readme": "infra/README.md", "entries": ["firebase.json [Planned]", ".firebaserc [Planned]", "app/static/index.html", "infra/README.md"]}, "sys-cloudrun": {"readme": "README.md", "entries": ["Dockerfile.cloud [Planned]", "requirements.cloud.txt [Planned]", "app/README.md", "rag_graph/README.md", "retrieval/README.md", "llm_gateway/README.md", "ingestion/README.md", "guardrails/README.md", "observability/README.md", "evaluation/README.md", "shared/README.md", "config/README.md", "schemas/README.md"]}, "sys-gcs": {"readme": "ingestion/README.md", "entries": ["ingestion/storage/object_store.py", "ingestion/storage/__init__.py", "config/settings.py", "ingestion/README.md"]}, "sys-gcpops": {"readme": "observability/README.md", "entries": ["observability/tracing.py", "observability/metrics.py", "app/api/routes_observability.py", "config/settings.py", "observability/README.md"]}, "sys-gemini": {"readme": "llm_gateway/README.md", "entries": ["llm_gateway/gemini_client.py", "llm_gateway/router.py", "llm_gateway/base.py", "llm_gateway/README.md"]}, "sys-neon": {"readme": "evaluation/README.md", "entries": ["retrieval/pgvector_client.py [Planned]", "retrieval/factory.py", "evaluation/metrics_store.py", "evaluation/dataset_builder.py", "retrieval/README.md", "evaluation/README.md"]}, "sys-upstash": {"readme": "retrieval/README.md", "entries": ["retrieval/cache.py", "shared/memory.py", "app/core/rate_limit.py", "retrieval/README.md", "shared/README.md", "app/README.md"]}, "sys-pkg-slim": {"readme": "infra/README.md", "entries": ["Dockerfile.cloud [Planned]", "requirements.cloud.txt [Planned]", "Dockerfile", "requirements.txt", "infra/README.md"]}, "sys-pkg-reg": {"readme": "infra/README.md", "entries": ["Dockerfile.cloud [Planned]", ".github/workflows/ci.yml", "infra/README.md", "README.md"]}, "sys-pkg-local": {"readme": "infra/README.md", "entries": ["Dockerfile", "requirements.txt", "docker-compose.yml", "infra/monitoring/prometheus.yml", "infra/monitoring/grafana/dashboards/rag_platform_overview.json", "infra/README.md", "README.md"]}};
+
+      const readmeModal = document.getElementById("readme-modal");
+      const modalReadmePath = document.getElementById("modal-readme-path");
+      const modalFileStats = document.getElementById("modal-file-stats");
+      const modalClickedEntry = document.getElementById("modal-clicked-entry");
+      const modalRawLink = document.getElementById("modal-raw-link");
+      const modalReadmeBody = document.getElementById("modal-readme-body");
+      const modalPreviewScroll = document.getElementById("modal-preview-scroll");
+      const modalCodeScroll = document.getElementById("modal-code-scroll");
+      const modalCodeTable = document.getElementById("modal-code-table");
+      const modalTabPreview = document.getElementById("modal-tab-preview");
+      const modalTabCode = document.getElementById("modal-tab-code");
+      const modalCopyBtn = document.getElementById("modal-copy-btn");
+      const modalCloseBtn = document.getElementById("modal-close-btn");
+
+      const MERMAID_FALLBACK_SVGS = {"README.md": "<svg viewBox=\"0 0 920 560\" class=\"w-full h-auto\" style=\"max-width:880px;margin:0 auto;display:block;\" xmlns=\"http://www.w3.org/2000/svg\">\n  <defs>\n    <marker id=\"mmd-arr-readme\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\">\n      <path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"var(--muted-foreground)\" />\n    </marker>\n  </defs>\n  <!-- Subgraph 1: Offline & Incremental Ingestion -->\n  <rect x=\"16\" y=\"16\" width=\"286\" height=\"528\" rx=\"10\" fill=\"rgba(99,102,241,0.06)\" stroke=\"var(--border)\" stroke-width=\"1.5\" />\n  <text x=\"159\" y=\"38\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"700\" fill=\"var(--foreground)\">Offline &amp; Incremental Ingestion</text>\n\n  <g fill=\"var(--card)\" stroke=\"var(--primary)\" stroke-width=\"1.4\">\n    <rect x=\"38\" y=\"56\" width=\"242\" height=\"62\" rx=\"7\" />\n    <rect x=\"38\" y=\"148\" width=\"242\" height=\"66\" rx=\"7\" />\n    <rect x=\"38\" y=\"244\" width=\"242\" height=\"62\" rx=\"7\" />\n    <rect x=\"38\" y=\"336\" width=\"242\" height=\"58\" rx=\"7\" />\n    <rect x=\"38\" y=\"424\" width=\"242\" height=\"62\" rx=\"7\" />\n  </g>\n  <g text-anchor=\"middle\" font-size=\"11.5\" fill=\"var(--foreground)\">\n    <text x=\"159\" y=\"79\" font-weight=\"700\">Document Sources</text>\n    <text x=\"159\" y=\"96\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(Filesystem, S3, Notion, Confluence,</text>\n    <text x=\"159\" y=\"110\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">Web URL, SQL, REST API)</text>\n\n    <text x=\"159\" y=\"170\" font-weight=\"700\">Parsers</text>\n    <text x=\"159\" y=\"187\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(PDF + Vision Fallback, DOCX,</text>\n    <text x=\"159\" y=\"202\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">MD, HTML, TXT, Images)</text>\n\n    <text x=\"159\" y=\"268\" font-weight=\"700\">Semantic Chunker</text>\n    <text x=\"159\" y=\"286\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(Deterministic UUIDv5 + Page Meta)</text>\n\n    <text x=\"159\" y=\"361\" font-weight=\"700\">Metadata Enrichment</text>\n    <text x=\"159\" y=\"379\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">&amp; LLM Summarization</text>\n\n    <text x=\"159\" y=\"449\" font-weight=\"700\">Indexers</text>\n    <text x=\"159\" y=\"467\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(Vector, BM25, Metadata)</text>\n  </g>\n  <g fill=\"none\" stroke=\"var(--muted-foreground)\" stroke-width=\"1.5\" marker-end=\"url(#mmd-arr-readme)\">\n    <path d=\"M 159 118 L 159 146\" />\n    <path d=\"M 159 214 L 159 242\" />\n    <path d=\"M 159 306 L 159 334\" />\n    <path d=\"M 159 394 L 159 422\" />\n  </g>\n\n  <!-- Subgraph 2: Online Query Pipeline -->\n  <rect x=\"330\" y=\"16\" width=\"574\" height=\"332\" rx=\"10\" fill=\"rgba(16,185,129,0.05)\" stroke=\"var(--border)\" stroke-width=\"1.5\" />\n  <text x=\"617\" y=\"38\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"700\" fill=\"var(--foreground)\">Online Query Pipeline</text>\n\n  <g fill=\"var(--card)\" stroke=\"var(--primary)\" stroke-width=\"1.4\">\n    <rect x=\"470\" y=\"54\" width=\"294\" height=\"58\" rx=\"7\" />\n    <rect x=\"352\" y=\"148\" width=\"240\" height=\"54\" rx=\"7\" />\n    <rect x=\"634\" y=\"148\" width=\"248\" height=\"58\" rx=\"7\" />\n    <rect x=\"352\" y=\"246\" width=\"240\" height=\"62\" rx=\"7\" />\n    <rect x=\"634\" y=\"246\" width=\"248\" height=\"62\" rx=\"7\" />\n  </g>\n  <g text-anchor=\"middle\" font-size=\"11.5\" fill=\"var(--foreground)\">\n    <text x=\"617\" y=\"77\" font-weight=\"700\">FastAPI Gateway + Auth + Guardrails</text>\n    <text x=\"617\" y=\"96\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(app/, guardrails/, schemas/)</text>\n\n    <text x=\"472\" y=\"171\" font-weight=\"700\">LangGraph Orchestrator</text>\n    <text x=\"472\" y=\"189\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(rag_graph/)</text>\n\n    <text x=\"758\" y=\"171\" font-weight=\"700\">Observability, PII Redaction &amp; Eval</text>\n    <text x=\"758\" y=\"189\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(observability/, shared/, evaluation/)</text>\n\n    <text x=\"472\" y=\"270\" font-weight=\"700\">Hybrid Retriever (RRF) + BGE Reranker</text>\n    <text x=\"472\" y=\"289\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(retrieval/)</text>\n\n    <text x=\"758\" y=\"270\" font-weight=\"700\">LLM Gateway &amp; Vision Router</text>\n    <text x=\"758\" y=\"289\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(llm_gateway/)</text>\n  </g>\n  <g fill=\"none\" stroke=\"var(--muted-foreground)\" stroke-width=\"1.5\" marker-end=\"url(#mmd-arr-readme)\">\n    <path d=\"M 555 112 L 485 146\" />\n    <path d=\"M 680 112 L 748 146\" />\n    <path d=\"M 472 202 L 472 244\" />\n    <path d=\"M 556 202 L 668 244\" />\n    <path d=\"M 592 277 L 632 277\" />\n  </g>\n\n  <!-- Subgraph 3: Search & Persistence -->\n  <rect x=\"330\" y=\"374\" width=\"574\" height=\"170\" rx=\"10\" fill=\"rgba(6,182,212,0.06)\" stroke=\"var(--border)\" stroke-width=\"1.5\" />\n  <text x=\"617\" y=\"396\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"700\" fill=\"var(--foreground)\">Search &amp; Persistence</text>\n\n  <g fill=\"var(--card)\" stroke=\"var(--chart-2)\" stroke-width=\"1.5\">\n    <rect x=\"348\" y=\"422\" width=\"172\" height=\"84\" rx=\"12\" />\n    <rect x=\"534\" y=\"422\" width=\"166\" height=\"84\" rx=\"12\" />\n    <rect x=\"714\" y=\"422\" width=\"174\" height=\"84\" rx=\"12\" />\n  </g>\n  <g text-anchor=\"middle\" font-size=\"11.5\" fill=\"var(--foreground)\">\n    <text x=\"434\" y=\"454\" font-weight=\"700\">Vector + BM25 Index</text>\n    <text x=\"434\" y=\"473\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(OpenSearch / Weaviate)</text>\n\n    <text x=\"617\" y=\"454\" font-weight=\"700\">Metadata Index</text>\n    <text x=\"617\" y=\"473\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(OpenSearch)</text>\n\n    <text x=\"801\" y=\"454\" font-weight=\"700\">Telemetry &amp; Feedback</text>\n    <text x=\"801\" y=\"473\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(PostgreSQL / SQLite)</text>\n  </g>\n  <!-- Cross-subgraph arrows -->\n  <g fill=\"none\" stroke=\"var(--muted-foreground)\" stroke-width=\"1.5\" marker-end=\"url(#mmd-arr-readme)\">\n    <path d=\"M 280 455 L 346 455\" />\n    <path d=\"M 280 474 C 315 474, 315 524, 617 524 L 617 508\" />\n    <path d=\"M 455 308 L 438 420\" />\n    <path d=\"M 882 177 C 908 177, 908 464, 890 464\" />\n  </g>\n</svg>", "ingestion/README.md": "<svg viewBox=\"0 0 880 230\" class=\"w-full h-auto\" style=\"max-width:860px;margin:0 auto;display:block;\" xmlns=\"http://www.w3.org/2000/svg\">\n  <defs>\n    <marker id=\"mmd-arr-ing\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\">\n      <path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"var(--muted-foreground)\" />\n    </marker>\n  </defs>\n  <g fill=\"var(--card)\" stroke=\"var(--primary)\" stroke-width=\"1.5\">\n    <rect x=\"14\" y=\"76\" width=\"132\" height=\"72\" rx=\"8\" />\n    <rect x=\"178\" y=\"64\" width=\"174\" height=\"96\" rx=\"8\" />\n    <rect x=\"384\" y=\"76\" width=\"144\" height=\"72\" rx=\"8\" />\n    <rect x=\"560\" y=\"76\" width=\"132\" height=\"72\" rx=\"8\" />\n    <rect x=\"726\" y=\"18\" width=\"138\" height=\"52\" rx=\"8\" stroke=\"var(--chart-2)\" />\n    <rect x=\"726\" y=\"88\" width=\"138\" height=\"52\" rx=\"8\" stroke=\"var(--chart-2)\" />\n    <rect x=\"726\" y=\"158\" width=\"138\" height=\"52\" rx=\"8\" stroke=\"var(--chart-2)\" />\n  </g>\n  <g text-anchor=\"middle\" font-size=\"11.5\" fill=\"var(--foreground)\">\n    <text x=\"80\" y=\"106\" font-weight=\"700\">Connectors</text>\n    <text x=\"80\" y=\"125\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(RawDocument)</text>\n\n    <text x=\"265\" y=\"92\" font-weight=\"700\">Parsers</text>\n    <text x=\"265\" y=\"110\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(PDF + Vision Fallback,</text>\n    <text x=\"265\" y=\"126\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">HTML, DOCX, MD,</text>\n    <text x=\"265\" y=\"142\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">TXT, Image)</text>\n\n    <text x=\"456\" y=\"106\" font-weight=\"700\">Semantic Chunker</text>\n    <text x=\"456\" y=\"125\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(UUIDv5 + Page Meta)</text>\n\n    <text x=\"626\" y=\"106\" font-weight=\"700\">Enrichment</text>\n    <text x=\"626\" y=\"125\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(Metadata + Summary)</text>\n\n    <text x=\"795\" y=\"48\" font-weight=\"700\">Vector Indexer</text>\n    <text x=\"795\" y=\"118\" font-weight=\"700\">BM25 Indexer</text>\n    <text x=\"795\" y=\"188\" font-weight=\"700\">Metadata Indexer</text>\n  </g>\n  <g fill=\"none\" stroke=\"var(--muted-foreground)\" stroke-width=\"1.5\" marker-end=\"url(#mmd-arr-ing)\">\n    <path d=\"M 146 112 L 176 112\" />\n    <path d=\"M 352 112 L 382 112\" />\n    <path d=\"M 528 112 L 558 112\" />\n    <path d=\"M 692 98 L 724 46\" />\n    <path d=\"M 692 112 L 724 114\" />\n    <path d=\"M 692 126 L 724 182\" />\n  </g>\n</svg>", "rag_graph/README.md": "<svg viewBox=\"0 0 880 650\" class=\"w-full h-auto\" style=\"max-width:860px;margin:0 auto;display:block;\" xmlns=\"http://www.w3.org/2000/svg\">\n  <defs>\n    <marker id=\"mmd-arr-rg\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\">\n      <path d=\"M 0 1 L 10 5 L 0 9 z\" fill=\"var(--muted-foreground)\" />\n    </marker>\n  </defs>\n  <!-- Start / Classify -->\n  <g fill=\"var(--card)\" stroke=\"var(--primary)\" stroke-width=\"1.5\">\n    <rect x=\"380\" y=\"14\" width=\"120\" height=\"36\" rx=\"18\" stroke=\"var(--success)\" />\n    <rect x=\"355\" y=\"76\" width=\"170\" height=\"42\" rx=\"8\" />\n    <!-- 3 Intent Branches -->\n    <rect x=\"26\" y=\"164\" width=\"210\" height=\"54\" rx=\"8\" stroke=\"var(--chart-2)\" />\n    <rect x=\"355\" y=\"168\" width=\"170\" height=\"44\" rx=\"8\" />\n    <rect x=\"644\" y=\"164\" width=\"210\" height=\"54\" rx=\"8\" stroke=\"var(--chart-4)\" />\n    <!-- Strategy -->\n    <rect x=\"290\" y=\"246\" width=\"300\" height=\"54\" rx=\"8\" />\n    <!-- Retrieve / Multi-step -->\n    <rect x=\"190\" y=\"344\" width=\"180\" height=\"44\" rx=\"8\" />\n    <rect x=\"466\" y=\"338\" width=\"270\" height=\"56\" rx=\"8\" stroke=\"var(--warning)\" />\n    <!-- Confidence Gate & Build Prompt -->\n    <rect x=\"40\" y=\"438\" width=\"216\" height=\"54\" rx=\"8\" stroke=\"var(--warning)\" />\n    <rect x=\"348\" y=\"442\" width=\"184\" height=\"44\" rx=\"8\" />\n    <!-- Generate & Self Check & Fallback -->\n    <rect x=\"348\" y=\"516\" width=\"184\" height=\"42\" rx=\"8\" />\n    <rect x=\"348\" y=\"588\" width=\"184\" height=\"42\" rx=\"8\" />\n    <rect x=\"628\" y=\"516\" width=\"150\" height=\"44\" rx=\"8\" stroke=\"var(--warning)\" />\n    <rect x=\"76\" y=\"588\" width=\"144\" height=\"42\" rx=\"21\" stroke=\"var(--success)\" />\n  </g>\n  <g text-anchor=\"middle\" font-size=\"11.5\" fill=\"var(--foreground)\">\n    <text x=\"440\" y=\"36\" font-weight=\"700\">Start</text>\n    <text x=\"440\" y=\"101\" font-weight=\"700\">classify_intent</text>\n\n    <text x=\"131\" y=\"187\" font-weight=\"700\">summarize</text>\n    <text x=\"131\" y=\"205\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(retrieve + LLM summary)</text>\n\n    <text x=\"440\" y=\"194\" font-weight=\"700\">rewrite_query</text>\n\n    <text x=\"749\" y=\"187\" font-weight=\"700\">tool_use</text>\n    <text x=\"749\" y=\"205\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(pluggable tool registry)</text>\n\n    <text x=\"440\" y=\"269\" font-weight=\"700\">select_strategy</text>\n    <text x=\"440\" y=\"287\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(hybrid | vector | bm25 | multi_hop)</text>\n\n    <text x=\"280\" y=\"370\" font-weight=\"700\">retrieve_context</text>\n\n    <text x=\"601\" y=\"362\" font-weight=\"700\">multi_step_retrieve</text>\n    <text x=\"601\" y=\"380\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(plan \u2192 retrieve \u2192 reason \u2192 refine)</text>\n\n    <text x=\"148\" y=\"461\" font-weight=\"700\">confidence_gate</text>\n    <text x=\"148\" y=\"479\" font-size=\"10.5\" fill=\"var(--muted-foreground)\">(abstain or fallback tool)</text>\n\n    <text x=\"440\" y=\"468\" font-weight=\"700\">build_prompt</text>\n    <text x=\"440\" y=\"541\" font-weight=\"700\">generate_answer</text>\n    <text x=\"440\" y=\"613\" font-weight=\"700\">self_check</text>\n    <text x=\"703\" y=\"542\" font-weight=\"700\">fallback</text>\n    <text x=\"148\" y=\"613\" font-weight=\"700\">END</text>\n  </g>\n  <!-- Edge labels -->\n  <g font-size=\"10\" fill=\"var(--muted-foreground)\" text-anchor=\"middle\">\n    <text x=\"242\" y=\"142\">intent: summarize</text>\n    <text x=\"440\" y=\"146\">intent: qa / search</text>\n    <text x=\"635\" y=\"142\">intent: tool</text>\n    <text x=\"315\" y=\"326\">hybrid / vector / bm25</text>\n    <text x=\"572\" y=\"326\">multi_hop</text>\n    <text x=\"195\" y=\"422\">low confidence</text>\n    <text x=\"440\" y=\"422\">confidence \u2265 threshold</text>\n    <text x=\"282\" y=\"598\">grounded / done</text>\n    <text x=\"650\" y=\"582\">needs_rerun</text>\n    <text x=\"700\" y=\"446\">retry retrieval</text>\n  </g>\n  <!-- Edges -->\n  <g fill=\"none\" stroke=\"var(--muted-foreground)\" stroke-width=\"1.4\" marker-end=\"url(#mmd-arr-rg)\">\n    <path d=\"M 440 50 L 440 74\" />\n    <path d=\"M 380 118 L 160 162\" />\n    <path d=\"M 440 118 L 440 166\" />\n    <path d=\"M 500 118 L 720 162\" />\n    <path d=\"M 440 212 L 440 244\" />\n    <path d=\"M 370 300 L 296 342\" />\n    <path d=\"M 510 300 L 580 336\" />\n    <path d=\"M 240 388 L 168 436\" />\n    <path d=\"M 310 388 L 408 440\" />\n    <path d=\"M 560 394 L 474 440\" />\n    <path d=\"M 440 486 L 440 514\" />\n    <path d=\"M 440 558 L 440 586\" />\n    <path d=\"M 148 492 L 148 586\" />\n    <path d=\"M 348 609 L 222 609\" />\n    <path d=\"M 532 609 C 680 609, 703 590, 703 562\" />\n    <path d=\"M 703 516 C 703 422, 370 422, 370 366\" />\n    <path d=\"M 40 218 C 12 290, 12 560, 74 604\" />\n    <path d=\"M 840 218 C 870 380, 868 638, 222 624\" />\n  </g>\n</svg>"};
+
+      let currentReadmeText = "";
+      let currentReadmePath = "README.md";
+      let mermaidReady = false;
+      let pendingMermaid = [];
+      let mermaidRenderSeq = 0;
+
+      function initMermaid() {
+        if (mermaidReady || typeof window.mermaid === "undefined") return;
+        const isLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+        window.mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: "loose",
+          theme: isLight ? "default" : "dark",
+          flowchart: { curve: "basis", htmlLabels: true, useMaxWidth: true }
+        });
+        mermaidReady = true;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function normalizeRelativeMdPath(basePath, href) {
+        if (!href || /^(https?:|mailto:|#)/i.test(href)) return null;
+        const cleanHref = href.split("#")[0].trim();
+        if (!cleanHref.toLowerCase().endsWith(".md")) return null;
+        const baseParts = basePath.includes("/") ? basePath.split("/").slice(0, -1) : [];
+        for (const seg of cleanHref.split("/")) {
+          if (!seg || seg === ".") continue;
+          if (seg === "..") baseParts.pop();
+          else baseParts.push(seg);
+        }
+        const resolved = baseParts.join("/");
+        return README_DOCS[resolved] ? resolved : null;
+      }
+
+      // Split a Markdown table row without breaking on pipes inside backticks or escaped pipes (\|)
+      function splitTableRow(rawRow) {
+        let s = rawRow.trim();
+        if (s.startsWith("|")) s = s.slice(1);
+        if (s.endsWith("|") && !s.endsWith("\\|")) s = s.slice(0, -1);
+        const cells = [];
+        let cur = "";
+        let inCode = false;
+        for (let idx = 0; idx < s.length; idx++) {
+          const ch = s[idx];
+          if (ch === "\\" && idx + 1 < s.length && s[idx + 1] === "|") {
+            cur += "|";
+            idx++;
+            continue;
+          }
+          if (ch === "`") {
+            inCode = !inCode;
+            cur += ch;
+            continue;
+          }
+          if (ch === "|" && !inCode) {
+            cells.push(cur.trim());
+            cur = "";
+            continue;
+          }
+          cur += ch;
+        }
+        cells.push(cur.trim());
+        return cells;
+      }
+
+      function isTableSeparator(line) {
+        if (!line || !line.includes("-")) return false;
+        const cells = splitTableRow(line);
+        if (cells.length < 1) return false;
+        return cells.every((c) => /^:?-{1,}:?$/.test(c));
+      }
+
+      function parseTableAlignments(sepLine) {
+        return splitTableRow(sepLine).map((c) => {
+          if (c.startsWith(":") && c.endsWith(":")) return "center";
+          if (c.endsWith(":")) return "right";
+          return "left";
+        });
+      }
+
+      function isTableStart(lines, idx) {
+        return (
+          idx + 1 < lines.length &&
+          lines[idx].includes("|") &&
+          lines[idx + 1].includes("|") &&
+          isTableSeparator(lines[idx + 1])
+        );
+      }
+
+      function renderMarkdown(md, basePath = "README.md") {
+        if (!md) return "<p>No README content available.</p>";
+        const blocks = [];
+        pendingMermaid = [];
+
+        // Extract fenced code blocks (including ```mermaid) BEFORE HTML escaping
+        let text = md.replace(/```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)```/g, (_, lang, code) => {
+          const idx = blocks.length;
+          const cleanLang = (lang || "").trim().toLowerCase();
+          if (cleanLang === "mermaid") {
+            const mId = `mmd-slot-${pendingMermaid.length}`;
+            const rawCode = code.trim();
+            pendingMermaid.push({ id: mId, code: rawCode, basePath });
+            const fallbackSvg = MERMAID_FALLBACK_SVGS[basePath] || "";
+            const initialStage = fallbackSvg
+              ? fallbackSvg
+              : `<pre class="m-0 text-left text-xs">${escapeHtml(rawCode)}</pre>`;
+            blocks.push(
+              `<div class="mermaid-wrap" data-mermaid-slot="${mId}">` +
+                `<div class="mermaid-toolbar">` +
+                  `<span>mermaid flowchart</span>` +
+                  `<div style="display:flex;gap:10px;align-items:center;">` +
+                    `<button type="button" class="toggle-mermaid-btn" style="color:var(--primary);background:none;border:none;cursor:pointer;font:inherit;">Source</button>` +
+                    `<button type="button" class="copy-mermaid-btn" style="color:var(--primary);background:none;border:none;cursor:pointer;font:inherit;">Copy</button>` +
+                  `</div>` +
+                `</div>` +
+                `<div class="mermaid-stage" id="${mId}">${initialStage}</div>` +
+                `<pre class="mermaid-src"><code>${escapeHtml(rawCode)}</code></pre>` +
+              `</div>`
+            );
+          } else {
+            const label = cleanLang || "text";
+            blocks.push(
+              `<div class="code-wrap">` +
+                `<div class="code-header"><span>${escapeHtml(label)}</span>` +
+                `<button type="button" class="copy-code-btn" style="color:var(--primary);background:none;border:none;cursor:pointer;font:inherit;">Copy</button></div>` +
+                `<pre><code>${escapeHtml(code.trimEnd())}</code></pre>` +
+              `</div>`
+            );
+          }
+          return `\n@@BLOCK_${idx}@@\n`;
+        });
+
+        const inlineFmt = (raw) => {
+          const codeSpans = [];
+          // 1) Protect inline code spans before escaping/formatting
+          let out = raw.replace(/`([^`]+)`/g, (_, c) => {
+            const i = codeSpans.length;
+            codeSpans.push(`<code>${escapeHtml(c)}</code>`);
+            return `@@IC_${i}@@`;
+          });
+          // 2) Protect escaped asterisks (\*) so italic regex does not break
+          out = out.replace(/\\\*/g, "@@ESC_STAR@@");
+          // 3) Escape HTML in prose
+          out = escapeHtml(out);
+          // 4) Linked badge images: [![alt](img)](href)
+          out = out.replace(
+            /\[!\[([^\]]*)\]\(([^)]+)\)\]\(([^)]+)\)/g,
+            '<a href="$3" target="_blank" rel="noopener"><img src="$2" alt="$1" /></a>'
+          );
+          // 5) Standalone images: ![alt](img)
+          out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1" />');
+          // 6) Markdown links (internal README navigation or external link)
+          out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
+            const internalTarget = normalizeRelativeMdPath(basePath, href);
+            if (internalTarget) {
+              return `<button type="button" class="md-internal-link" data-readme-target="${escapeHtml(internalTarget)}">${label}</button>`;
+            }
+            return `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
+          });
+          // 7) Bold & Italic
+          out = out
+            .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+            .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+            .replace(/@@ESC_STAR@@/g, "*");
+          // 8) Restore inline code spans
+          return out.replace(/@@IC_(\d+)@@/g, (_, i) => codeSpans[Number(i)]);
+        };
+
+        const lines = text.split(/\r?\n/);
+        const html = [];
+        let i = 0;
+
+        while (i < lines.length) {
+          const line = lines[i];
+          const bm = line.trim().match(/^@@BLOCK_(\d+)@@$/);
+          if (bm) { html.push(blocks[Number(bm[1])]); i++; continue; }
+
+          if (/^\s*---+\s*$/.test(line)) { html.push("<hr />"); i++; continue; }
+
+          // GitHub-Flavored Markdown Table
+          if (isTableStart(lines, i)) {
+            const headers = splitTableRow(line).map((c) => inlineFmt(c));
+            const aligns = parseTableAlignments(lines[i + 1]);
+            i += 2;
+            const rows = [];
+            while (i < lines.length && lines[i].includes("|") && lines[i].trim() !== "") {
+              const cells = splitTableRow(lines[i]).map((c) => inlineFmt(c));
+              while (cells.length < headers.length) cells.push("");
+              rows.push(cells.slice(0, headers.length));
+              i++;
+            }
+            const theadHtml = headers
+              .map((h, ci) => `<th style="text-align:${aligns[ci] || "left"}">${h}</th>`)
+              .join("");
+            const tbodyHtml = rows
+              .map(
+                (r) =>
+                  `<tr>${r
+                    .map((c, ci) => `<td style="text-align:${aligns[ci] || "left"}">${c}</td>`)
+                    .join("")}</tr>`
+              )
+              .join("");
+            html.push(
+              `<div class="table-wrap"><table><thead><tr>${theadHtml}</tr></thead><tbody>${tbodyHtml}</tbody></table></div>`
+            );
+            continue;
+          }
+
+          // Headings (# .. ####)
+          const hm = line.match(/^(#{1,4})\s+(.*)$/);
+          if (hm) {
+            const lvl = hm[1].length;
+            html.push(`<h${lvl}>${inlineFmt(hm[2])}</h${lvl}>`);
+            i++;
+            continue;
+          }
+
+          // Blockquote
+          if (/^\s*>\s?/.test(line)) {
+            const q = [];
+            while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+              q.push(inlineFmt(lines[i].replace(/^\s*>\s?/, "")));
+              i++;
+            }
+            html.push(`<blockquote>${q.join("<br>")}</blockquote>`);
+            continue;
+          }
+
+          // Unordered list
+          if (/^\s*[-*]\s+/.test(line)) {
+            const items = [];
+            while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+              const indent = lines[i].match(/^(\s*)/)[1].length;
+              const style = indent >= 2 ? ' style="margin-left:1.1rem;"' : "";
+              items.push(`<li${style}>${inlineFmt(lines[i].replace(/^\s*[-*]\s+/, ""))}</li>`);
+              i++;
+            }
+            html.push(`<ul>${items.join("")}</ul>`);
+            continue;
+          }
+
+          // Ordered list
+          if (/^\s*\d+\.\s+/.test(line)) {
+            const items = [];
+            while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+              items.push(`<li>${inlineFmt(lines[i].replace(/^\s*\d+\.\s+/, ""))}</li>`);
+              i++;
+            }
+            html.push(`<ol>${items.join("")}</ol>`);
+            continue;
+          }
+
+          if (line.trim() === "") { i++; continue; }
+
+          // Paragraph (stops cleanly before tables, headings, lists, quotes, blocks)
+          const para = [];
+          while (
+            i < lines.length &&
+            lines[i].trim() !== "" &&
+            !isTableStart(lines, i) &&
+            !/^(#{1,4})\s+/.test(lines[i]) &&
+            !/^\s*[-*]\s+/.test(lines[i]) &&
+            !/^\s*\d+\.\s+/.test(lines[i]) &&
+            !/^\s*---+\s*$/.test(lines[i]) &&
+            !/^\s*>\s?/.test(lines[i]) &&
+            !/^@@BLOCK_\d+@@$/.test(lines[i].trim())
+          ) {
+            para.push(inlineFmt(lines[i]));
+            i++;
+          }
+          html.push(`<p>${para.join("<br>")}</p>`);
+        }
+        return html.join("\n");
+      }
+
+      async function renderPendingMermaidDiagrams() {
+        if (!pendingMermaid.length) return;
+        if (typeof window.mermaid === "undefined" || typeof window.mermaid.render !== "function") {
+          // Built-in SVG fallbacks are already rendered cleanly in each .mermaid-stage!
+          return;
+        }
+        initMermaid();
+        for (const item of pendingMermaid) {
+          const stage = document.getElementById(item.id);
+          if (!stage) continue;
+          try {
+            mermaidRenderSeq += 1;
+            const uid = `mmd-svg-${mermaidRenderSeq}`;
+            // Pass RAW unescaped Mermaid source directly to mermaid.render()!
+            const rendered = await window.mermaid.render(uid, item.code);
+            if (rendered && rendered.svg && !rendered.svg.includes("Syntax error")) {
+              stage.innerHTML = rendered.svg;
+            }
+          } catch (err) {
+            console.warn("Live Mermaid render failed; keeping built-in SVG fallback:", err);
+          }
+        }
+      }
+
+      function renderRawCodeTable(md) {
+        const lines = (md || "").split(/\r?\n/);
+        modalCodeTable.innerHTML = lines
+          .map(
+            (ln, idx) =>
+              `<tr><td class="code-view-ln">${idx + 1}</td><td class="code-view-src">${escapeHtml(ln)}</td></tr>`
+          )
+          .join("");
+      }
+
+      function switchModalView(mode) {
+        const isPreview = mode === "preview";
+        modalPreviewScroll.classList.toggle("hidden", !isPreview);
+        modalCodeScroll.classList.toggle("hidden", isPreview);
+        modalTabPreview.className = isPreview
+          ? "px-2.5 py-1 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]"
+          : "px-2.5 py-1 rounded text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]";
+        modalTabCode.className = !isPreview
+          ? "px-2.5 py-1 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]"
+          : "px-2.5 py-1 rounded text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]";
+      }
+
+      function resolveReadmeForEntry(entry, defaultReadme) {
+        const clean = entry.replace(/\s*\[Planned\]$/i, "").trim();
+        if (clean.endsWith("README.md") && README_DOCS[clean]) return clean;
+        const topDir = clean.includes("/") ? clean.split("/")[0] : "";
+        const dirReadme = topDir ? `${topDir}/README.md` : "README.md";
+        if (README_DOCS[dirReadme]) return dirReadme;
+        return defaultReadme && README_DOCS[defaultReadme] ? defaultReadme : "README.md";
+      }
+
+      async function openReadmeModal(entry, defaultReadme) {
+        const readmePath = resolveReadmeForEntry(entry, defaultReadme);
+        currentReadmePath = readmePath;
+        modalReadmePath.textContent = readmePath;
+        modalClickedEntry.textContent = `Selected entry: ${entry}`;
+        modalRawLink.href = readmePath;
+
+        let mdText = README_DOCS[readmePath] || "";
+        if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+          try {
+            const resp = await fetch(readmePath);
+            if (resp.ok) mdText = await resp.text();
+          } catch {
+            // Fall back cleanly to embedded README_DOCS
+          }
+        }
+        currentReadmeText = mdText;
+
+        const lineCount = mdText ? mdText.split(/\r?\n/).length : 0;
+        const kb = (new Blob([mdText]).size / 1024).toFixed(2);
+        modalFileStats.textContent = `${lineCount} lines · ${kb} KB`;
+
+        modalReadmeBody.innerHTML = renderMarkdown(mdText, readmePath);
+        renderRawCodeTable(mdText);
+        switchModalView("preview");
+
+        readmeModal.classList.remove("hidden");
+        readmeModal.classList.add("flex");
+        modalPreviewScroll.scrollTop = 0;
+
+        // Render live Mermaid flowcharts via mermaid.render() with built-in SVG fallback
+        await renderPendingMermaidDiagrams();
+      }
+
+      function closeReadmeModal() {
+        readmeModal.classList.add("hidden");
+        readmeModal.classList.remove("flex");
+      }
+
+      modalTabPreview.addEventListener("click", () => switchModalView("preview"));
+      modalTabCode.addEventListener("click", () => switchModalView("code"));
+      modalCopyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(currentReadmeText);
+          modalCopyBtn.textContent = "Copied!";
+          setTimeout(() => { modalCopyBtn.textContent = "Copy Raw"; }, 1400);
+        } catch {
+          modalCopyBtn.textContent = "Copy failed";
+        }
+      });
+
+      modalReadmeBody.addEventListener("click", async (e) => {
+        const linkBtn = e.target.closest(".md-internal-link");
+        if (linkBtn) {
+          const target = linkBtn.getAttribute("data-readme-target");
+          if (target) openReadmeModal(target, target);
+          return;
+        }
+        const toggleMmdBtn = e.target.closest(".toggle-mermaid-btn");
+        if (toggleMmdBtn) {
+          const wrap = toggleMmdBtn.closest(".mermaid-wrap");
+          if (wrap) {
+            const showingSrc = wrap.classList.toggle("show-source");
+            toggleMmdBtn.textContent = showingSrc ? "Diagram" : "Source";
+          }
+          return;
+        }
+        const copyMmdBtn = e.target.closest(".copy-mermaid-btn");
+        if (copyMmdBtn) {
+          const srcEl = copyMmdBtn.closest(".mermaid-wrap")?.querySelector(".mermaid-src code");
+          if (srcEl) {
+            try {
+              await navigator.clipboard.writeText(srcEl.textContent || "");
+              copyMmdBtn.textContent = "Copied!";
+              setTimeout(() => { copyMmdBtn.textContent = "Copy"; }, 1200);
+            } catch {}
+          }
+          return;
+        }
+        const copyBtn = e.target.closest(".copy-code-btn");
+        if (copyBtn) {
+          const codeEl = copyBtn.closest(".code-wrap")?.querySelector("pre code");
+          if (codeEl) {
+            try {
+              await navigator.clipboard.writeText(codeEl.textContent || "");
+              copyBtn.textContent = "Copied!";
+              setTimeout(() => { copyBtn.textContent = "Copy"; }, 1200);
+            } catch {}
+          }
+        }
+      });
+
+      modalCloseBtn.addEventListener("click", closeReadmeModal);
+      readmeModal.addEventListener("click", (e) => {
+        if (e.target === readmeModal) closeReadmeModal();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeReadmeModal();
+      });
+
+      function renderFileEntries(nodeId, fallbackText) {
+        const spec = NODE_FILES[nodeId];
+        inspFiles.innerHTML = "";
+        if (!spec || !spec.entries || !spec.entries.length) {
+          inspFiles.textContent = fallbackText;
+          return;
+        }
+        const wrap = document.createElement("div");
+        wrap.className = "flex flex-wrap gap-1.5 max-h-44 overflow-y-auto pr-1";
+        spec.entries.forEach((entry) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const isPlanned = /\[Planned\]/i.test(entry);
+          const isReadme = /README\.md$/i.test(entry);
+          btn.className = "file-entry-btn" + (isPlanned ? " is-planned" : "") + (isReadme ? " is-readme" : "");
+          const targetReadme = resolveReadmeForEntry(entry, spec.readme);
+          btn.title = `Click to view ${targetReadme}`;
+          btn.textContent = (isReadme ? "📄 " : "") + entry;
+          btn.addEventListener("click", () => openReadmeModal(entry, spec.readme));
+          wrap.appendChild(btn);
+        });
+        inspFiles.appendChild(wrap);
+      }
+
+      function selectNode(diagram, id) {
+        const info = DETAILS[id];
+        if (!info) return;
+
+        selectedNode = id;
+        const svg = document.getElementById(diagram === "design" ? "svg-design" : "svg-system");
+        const neighbors = new Set([id]);
+
+        svg.querySelectorAll(".edge-path").forEach((edge) => {
+          const f = edge.getAttribute("data-from");
+          const t = edge.getAttribute("data-to");
+          const linked = f === id || t === id;
+          edge.classList.toggle("dimmed", !linked);
+          edge.classList.toggle("active", linked);
+          if (linked) {
+            neighbors.add(f);
+            neighbors.add(t);
+          }
+        });
+
+        svg.querySelectorAll(".node-box").forEach((node) => {
+          node.classList.toggle("dimmed", !neighbors.has(node.getAttribute("data-id")));
+        });
+
+        inspBadge.textContent = info.badge;
+        inspTitle.textContent = info.title;
+        inspDesc.textContent = info.desc;
+        renderFileEntries(id, info.files);
+        inspEnv.textContent = info.env;
+        inspNotes.textContent = info.notes;
+        inspMeta.classList.remove("hidden");
+        inspReset.classList.remove("hidden");
+      }
+
+      function clearSelection() {
+        selectedNode = null;
+        resetHighlights("design");
+        resetHighlights("system");
+        if (activeTab === "design" && activeFlow !== "all") {
+          applyFlowFilter(activeFlow);
+        }
+        inspBadge.textContent = "Inspector";
+        inspTitle.textContent = "Select any module or server above";
+        inspDesc.textContent =
+          "Click any box in the Design Diagram or System Diagram to highlight its direct links and view its exact files, packaging status, and Option A environment settings.";
+        inspMeta.classList.add("hidden");
+        inspReset.classList.add("hidden");
+      }
+
+      function switchTab(tab) {
+        activeTab = tab;
+        const isDesign = tab === "design";
+        panelDesign.classList.toggle("hidden", !isDesign);
+        panelSystem.classList.toggle("hidden", isDesign);
+
+        tabDesign.className = isDesign
+          ? "tab-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]"
+          : "tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]";
+        tabSystem.className = !isDesign
+          ? "tab-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]"
+          : "tab-btn px-3 py-1.5 rounded-md text-xs font-semibold text-[var(--muted-foreground)] hover:text-[var(--foreground)]";
+
+        clearSelection();
+      }
+
+      tabDesign.addEventListener("click", () => switchTab("design"));
+      tabSystem.addEventListener("click", () => switchTab("system"));
+      inspReset.addEventListener("click", clearSelection);
+
+      document.querySelectorAll(".flow-btn").forEach((btn) => {
+        btn.addEventListener("click", () => applyFlowFilter(btn.getAttribute("data-flow")));
+      });
+
+      document.querySelectorAll(".node-box").forEach((node) => {
+        node.addEventListener("click", () => {
+          const diagram = node.getAttribute("data-diagram");
+          const id = node.getAttribute("data-id");
+          if (selectedNode === id) {
+            clearSelection();
+          } else {
+            selectNode(diagram, id);
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
